@@ -90,17 +90,17 @@ Làm trọn vẹn project THỬ trước, chạy ổn rồi mới làm THẬT.
 
 1. supabase.com → New project → đặt tên, **mật khẩu database lưu vào trình quản lý mật khẩu**,
    Region: **Southeast Asia (Singapore)** → Create.
-2. **Chạy 5 file migration theo thứ tự** (chọn một trong hai cách):
+2. **Chạy tất cả file migration theo thứ tự tên file** (chọn một trong hai cách):
    - Cách web: SQL Editor → New query → mở lần lượt từng file trong `supabase/migrations/`
-     (0001 → 0005), dán vào, bấm **Run**. Mỗi file phải báo "Success".
+     (từ trên xuống dưới), dán vào, bấm **Run**. Mỗi file phải báo "Success".
    - Cách lệnh (Claude Code làm được):
      ```bash
      npx supabase login
      npx supabase link --project-ref <MÃ-PROJECT>
      npx supabase db push
      ```
-3. **Chạy kiểm thử** (chỉ trên project THỬ): dán `supabase/tests/kiem-thu-quyen.sql` vào SQL Editor → Run.
-   Kết quả phải là `TẤT CẢ KIỂM THỬ ĐẠT`. File tự `rollback`, không để lại dữ liệu.
+3. **Chạy kiểm thử** (chỉ trên project THỬ): dán lần lượt từng file trong `supabase/tests/` vào SQL Editor → Run.
+   Mỗi file phải in dòng `TẤT CẢ KIỂM THỬ … ĐẠT`. File tự `rollback`, không để lại dữ liệu.
 4. Project THỬ: chạy thêm `supabase/seed.sql` để có chi nhánh, sản phẩm, khách hàng mẫu.
    Project THẬT: **không** chạy seed; tự tạo chi nhánh/sản phẩm thật trên giao diện.
 5. **Tắt tự đăng ký**: Authentication → Sign In / Providers → tắt *Allow new users to sign up*.

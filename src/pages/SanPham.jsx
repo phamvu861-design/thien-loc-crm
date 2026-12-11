@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, num } from '../lib/format'
-import { useLoad, Status, Table, Field, Modal, ActionButton } from '../components/ui'
+import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 
 export default function SanPham() {
   const me = useMe()
@@ -22,11 +22,7 @@ export default function SanPham() {
     <section>
       <h1>Sản phẩm & tồn kho</h1>
       <div className="filters">
-        <Field label="Xem tồn kho tại">
-          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </Field>
+        <BranchSelect label="Xem tồn kho tại" branches={me.branches} value={branch} onChange={setBranch} />
         {canEdit && <button className="primary" onClick={() => setEdit({ unit: 'cái', price: 0, cost: 0 })}>+ Thêm sản phẩm</button>}
         {canStock && <button onClick={() => setStockForm(true)}>Nhập / xuất kho</button>}
       </div>
@@ -78,11 +74,7 @@ function PhieuKho({ branches, products, onClose, onSaved }) {
         onSaved()
       }}>Lưu phiếu</ActionButton>}>
       <div className="form-grid">
-        <Field label="Chi nhánh">
-          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </Field>
+        <BranchSelect branches={branches} value={branch} onChange={setBranch} />
         <Field label="Loại phiếu">
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="in">Nhập kho</option>

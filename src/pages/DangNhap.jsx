@@ -18,7 +18,8 @@ export default function DangNhap() {
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
-        <h2>Đăng nhập</h2>
+        <h2>Thiên Lộc CRM</h2>
+        <p className="muted small">Đăng nhập để tiếp tục</p>
         <label className="field"><span>Email</span>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </label>

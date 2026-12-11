@@ -73,7 +73,7 @@ export function ChiTietDon({ order, onClose, onChanged }) {
         { key: 'method', label: 'Hình thức', render: (r) => METHOD_LABEL[r.method] },
         { key: 'amount', label: 'Số tiền', align: 'right', render: (r) => money(r.amount) },
       ]} />
-      {order.status === 'confirmed' && order.debt > 0 && (
+      {order.status === 'confirmed' && order.debt > 0 && ['admin', 'manager', 'accountant', 'sales'].includes(me.role) && (
         <div className="inline-form">
           <Field label="Thu thêm (đ)"><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
           <Field label="Hình thức">

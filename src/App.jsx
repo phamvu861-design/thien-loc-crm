@@ -14,10 +14,10 @@ import ChiNhanh from './pages/ChiNhanh'
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
 // Ẩn menu chỉ để gọn giao diện; QUYỀN THẬT được kiểm tra trong database.
 const PAGES = [
-  { path: 'tong-quan', label: 'Tổng quan', el: TongQuan },
+  { path: 'tong-quan', label: 'Tổng quan', el: TongQuan, roles: ['admin', 'manager', 'accountant', 'sales'] },
   { path: 'tao-don', label: 'Tạo đơn', el: TaoDon, roles: ['admin', 'manager', 'sales'] },
   { path: 'don-hang', label: 'Đơn hàng', el: DonHang },
-  { path: 'cong-no', label: 'Công nợ', el: CongNo },
+  { path: 'cong-no', label: 'Công nợ', el: CongNo, roles: ['admin', 'manager', 'accountant', 'sales'] },
   { path: 'khach-hang', label: 'Khách hàng', el: KhachHang },
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
@@ -92,7 +92,7 @@ export default function App() {
       <div className="layout">
         <aside className={menuOpen ? 'open' : ''}>
           <div className="brand">
-            Quản lý bán hàng
+            Thiên Lộc CRM
             {import.meta.env.VITE_APP_ENV === 'thu' && <span className="env-badge">BẢN THỬ</span>}
           </div>
           <nav>

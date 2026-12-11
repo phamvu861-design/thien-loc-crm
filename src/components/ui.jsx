@@ -86,3 +86,17 @@ export function ActionButton({ onClick, children, className = 'primary', ...rest
     </button>
   )
 }
+
+// Ô chọn chi nhánh. Tự ẩn khi chỉ có 1 chi nhánh (hoặc không có), vì lúc đó không có gì để chọn.
+// allLabel: thêm lựa chọn đầu tiên với value "" (ví dụ "Tất cả" hoặc "Dùng chung").
+export function BranchSelect({ label = 'Chi nhánh', branches, value, onChange, allLabel }) {
+  if (!branches || branches.length <= 1) return null
+  return (
+    <Field label={label}>
+      <select value={value || ''} onChange={(e) => onChange(e.target.value)}>
+        {allLabel && <option value="">{allLabel}</option>}
+        {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+    </Field>
+  )
+}

@@ -1,4 +1,7 @@
-# Webapp quản lý bán hàng – bộ mã mẫu
+# Thiên Lộc CRM
+
+CRM của công ty Thiên Lộc (lắp đặt điện năng lượng mặt trời), dựng từ bộ mã mẫu quản lý bán hàng.
+Phiên bản hiện tại: xem [`CHANGELOG.md`](CHANGELOG.md).
 
 Bộ mã nguồn sạch để dựng một webapp quản lý bán hàng mới trên **Supabase** (database + đăng nhập)
 và **Cloudflare Workers** (đưa web lên mạng), làm việc cùng **Claude**.
@@ -7,7 +10,7 @@ Không chứa dữ liệu, tài khoản hay khoá của bất kỳ hệ thống 
 **Bắt đầu: đọc [`docs/HUONG-DAN-QUY-TRINH.md`](docs/HUONG-DAN-QUY-TRINH.md).**
 
 ## Có sẵn gì
-- Đăng nhập email/mật khẩu; 4 vai trò: Quản trị, Quản lý, Kế toán, Bán hàng; phân quyền theo chi nhánh.
+- Đăng nhập email/mật khẩu; 6 vai trò: Quản trị, Quản lý, Kế toán, Bán hàng, Kỹ thuật khảo sát, Đội lắp đặt; phân quyền theo chi nhánh.
 - Chi nhánh, nhân sự (admin tạo tài khoản ngay trong app), khách hàng, sản phẩm.
 - Kho theo chi nhánh: nhập, xuất, tồn; bán hàng tự trừ kho, chặn bán vượt tồn.
 - Đơn hàng: tạo đơn, chiết khấu, thu trước; thu thêm; huỷ đơn (trả hàng về kho).

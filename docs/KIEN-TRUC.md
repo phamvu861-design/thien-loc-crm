@@ -17,16 +17,27 @@ quyền thật nằm ở RLS và đầu mỗi hàm RPC.
 
 ## 2. Vai trò
 
-| Quyền | admin | manager | accountant | sales |
-|---|:-:|:-:|:-:|:-:|
-| Thấy mọi chi nhánh | ✓ | chỉ CN được gán | ✓ | chỉ CN được gán |
-| Tạo đơn | ✓ | ✓ | | ✓ |
-| Huỷ đơn (chưa có phiếu thu) | ✓ | ✓ | | |
-| Thu tiền | ✓ | ✓ | ✓ | ✓ |
-| Thêm/sửa khách hàng | ✓ | ✓ | ✓ | ✓ |
-| Thêm/sửa sản phẩm | ✓ | ✓ | | |
-| Nhập/xuất kho | ✓ | ✓ | ✓ | |
-| Nhân sự, chi nhánh | ✓ | | | |
+| Quyền | admin | manager | accountant | sales | technician | installer |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Tên hiển thị | Quản trị | Quản lý | Kế toán | Bán hàng | Kỹ thuật khảo sát | Đội lắp đặt |
+| Thấy mọi chi nhánh | ✓ | chỉ CN được gán | ✓ | chỉ CN được gán | chỉ CN được gán | chỉ CN được gán |
+| Xem đơn, khách, sản phẩm, tồn kho | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Menu Tổng quan, Công nợ | ✓ | ✓ | ✓ | ✓ | | |
+| Tạo đơn | ✓ | ✓ | | ✓ | | |
+| Huỷ đơn (chưa có phiếu thu) | ✓ | ✓ | | | | |
+| Thu tiền | ✓ | ✓ | ✓ | ✓ | | |
+| Thêm/sửa khách hàng | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Thêm/sửa sản phẩm | ✓ | ✓ | | | | |
+| Nhập/xuất kho | ✓ | ✓ | ✓ | | | |
+| Nhân sự, chi nhánh | ✓ | | | | | |
+
+Ẩn menu Tổng quan/Công nợ với technician, installer chỉ để gọn giao diện: RLS vẫn cho họ đọc
+đơn và phiếu thu của chi nhánh mình.
+
+**Chi nhánh (từ v0.2)**: Thiên Lộc dùng 1 chi nhánh mặc định `CN01 – Thiên Lộc`. Khi cả hệ thống
+chỉ có đúng 1 chi nhánh đang hoạt động (`sole_branch_id()`): `admin_save_user` tự gán nhân sự vào
+chi nhánh đó, và giao diện ẩn mọi ô chọn chi nhánh (thành phần `BranchSelect` trong `src/components/ui.jsx`).
+Thêm chi nhánh thứ 2 ở trang Chi nhánh thì các ô chọn tự hiện lại.
 
 Thêm vai trò mới: sửa `check (role in (...))` của `profiles` bằng migration mới, thêm vào
 `ROLE_LABEL` (`src/lib/format.js`), rồi rà các lệnh `require_role(...)`.
@@ -57,15 +68,15 @@ View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `orde
 | `create_order(p jsonb)` | admin, manager, sales | Tạo đơn, trừ kho, thu trước (tuỳ chọn). Chặn bán vượt tồn |
 | `add_payment(p jsonb)` | admin, manager, accountant, sales | Thu thêm. Chặn thu vượt công nợ |
 | `cancel_order(p_id, p_reason)` | admin, manager | Huỷ đơn, trả hàng về kho. Chặn nếu đã có phiếu thu |
-| `customer_save(p jsonb)` | mọi vai trò | Thêm/sửa khách |
+| `customer_save(p jsonb)` | admin, manager, accountant, sales, technician | Thêm/sửa khách |
 | `product_save(p jsonb)` | admin, manager | Thêm/sửa sản phẩm |
 | `stock_move(p jsonb)` | admin, manager, accountant | Phiếu nhập / xuất kho |
 | `branch_save(p jsonb)` | admin | Thêm/sửa chi nhánh |
-| `admin_save_user(p jsonb)` | admin | Sửa vai trò, trạng thái, chi nhánh của nhân sự |
+| `admin_save_user(p jsonb)` | admin | Sửa vai trò, trạng thái, chi nhánh của nhân sự. Chỉ 1 chi nhánh: tự gán |
 | `dashboard_summary(from, to, branch)` | mọi vai trò (RLS lọc) | Số liệu Tổng quan |
 
 Hàm nội bộ (không cấp cho trình duyệt): `require_role`, `require_branch`, `log_audit`,
-`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`.
+`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`.
 
 ## 5. API máy chủ (`worker/index.js`)
 

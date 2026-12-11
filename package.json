@@ -1,7 +1,7 @@
 {
-  "name": "webapp-qlbh-mau",
+  "name": "thien-loc-crm",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite build --mode thu && concurrently -k -n api,web \"wrangler dev --env thu --port 8787\" \"vite --mode thu\"",

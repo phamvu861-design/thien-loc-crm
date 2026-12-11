@@ -5,6 +5,7 @@
 > *"Đọc CLAUDE.md và docs/KIEN-TRUC.md trước khi làm. Trả lời tiếng Việt."*
 
 ## Dự án là gì
+**Thiên Lộc CRM**: công ty Thiên Lộc lắp đặt điện năng lượng mặt trời. Hiện dùng 1 chi nhánh.
 Webapp quản lý bán hàng (đơn hàng, thu tiền, công nợ, kho, nhân sự, chi nhánh).
 - Giao diện: React 19 + Vite, JavaScript thuần (không TypeScript), thư mục `src/`.
 - Dữ liệu và nghiệp vụ: Supabase (PostgreSQL), thư mục `supabase/migrations/`.

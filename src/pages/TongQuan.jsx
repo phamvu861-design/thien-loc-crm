@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMe } from '../App'
 import { rpc } from '../lib/api'
 import { money, num, date, today, firstOfMonth } from '../lib/format'
-import { useLoad, Status, Table, Field } from '../components/ui'
+import { useLoad, Status, Table, Field, BranchSelect } from '../components/ui'
 
 export default function TongQuan() {
   const me = useMe()
@@ -21,12 +21,7 @@ export default function TongQuan() {
       <div className="filters">
         <Field label="Từ ngày"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="Đến ngày"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-        <Field label="Chi nhánh">
-          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-            <option value="">Tất cả chi nhánh được xem</option>
-            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </Field>
+        <BranchSelect branches={me.branches} value={branch} onChange={setBranch} allLabel="Tất cả chi nhánh được xem" />
       </div>
       <Status loading={loading} error={error} />
       {data && (

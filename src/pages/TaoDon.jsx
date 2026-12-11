@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMe, go } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, today, METHOD_LABEL } from '../lib/format'
-import { useLoad, Field, Status, ActionButton } from '../components/ui'
+import { useLoad, Field, Status, ActionButton, BranchSelect } from '../components/ui'
 
 export default function TaoDon() {
   const me = useMe()
@@ -54,11 +54,7 @@ export default function TaoDon() {
       <h1>Tạo đơn hàng</h1>
       <Status loading={products.loading || customers.loading} error={products.error || customers.error} />
       <div className="card form-grid">
-        <Field label="Chi nhánh">
-          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </Field>
+        <BranchSelect branches={me.branches} value={branch} onChange={setBranch} />
         <Field label="Khách hàng">
           <select value={customer} onChange={(e) => setCustomer(e.target.value)}>
             <option value="">Khách lẻ</option>

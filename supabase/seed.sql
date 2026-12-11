@@ -1,8 +1,7 @@
 -- DỮ LIỆU MẪU GIẢ LẬP (chỉ dùng để thử). Không chứa dữ liệu thật của ai.
--- Chạy SAU khi đã chạy 5 file migrations. Có thể bỏ qua file này khi dùng thật.
-insert into public.branches(code, name, address) values
-  ('CN01', 'Cửa hàng Trung tâm', '123 Đường Mẫu, Quận 1'),
-  ('CN02', 'Cửa hàng Chi nhánh 2', '45 Phố Ví Dụ, Quận 2')
+-- Chạy SAU khi đã chạy hết các file trong supabase/migrations/. Có thể bỏ qua file này khi dùng thật.
+-- Thiên Lộc dùng 1 chi nhánh mặc định CN01 (migration v0.2 đã tạo sẵn).
+insert into public.branches(code, name) values ('CN01', 'Thiên Lộc')
 on conflict (code) do nothing;
 
 insert into public.products(sku, name, unit, price, cost) values

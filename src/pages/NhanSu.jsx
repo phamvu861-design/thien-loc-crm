@@ -67,13 +67,18 @@ function SuaNhanSu({ value, branches, onClose, onSaved }) {
         </Field>
         <label className="check"><input type="checkbox" checked={f.active} onChange={set('active')} /> Đang hoạt động</label>
       </div>
-      <h4>Chi nhánh được làm việc</h4>
-      <p className="muted small">Quản trị và Kế toán luôn thấy mọi chi nhánh.</p>
-      <div className="checks">
-        {branches.map((b) => (
-          <label key={b.id} className="check"><input type="checkbox" checked={f.branch_ids.includes(b.id)} onChange={() => toggleBranch(b.id)} /> {b.name}</label>
-        ))}
-      </div>
+      {/* Chỉ 1 chi nhánh: ẩn ô chọn, database tự gán nhân sự vào chi nhánh đó */}
+      {branches.length > 1 && (
+        <>
+          <h4>Chi nhánh được làm việc</h4>
+          <p className="muted small">Quản trị và Kế toán luôn thấy mọi chi nhánh.</p>
+          <div className="checks">
+            {branches.map((b) => (
+              <label key={b.id} className="check"><input type="checkbox" checked={f.branch_ids.includes(b.id)} onChange={() => toggleBranch(b.id)} /> {b.name}</label>
+            ))}
+          </div>
+        </>
+      )}
     </Modal>
   )
 }

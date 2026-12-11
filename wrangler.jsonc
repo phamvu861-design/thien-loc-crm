@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // Tên Worker = tên app. Địa chỉ web: https://<name>.<tên-tài-khoản>.workers.dev
-  "name": "webapp-qlbh-mau",
+  "name": "thien-loc-crm",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -25,9 +25,9 @@
     // ===== BẢN THỬ — Worker riêng, trỏ vào project Supabase THỬ =====
     // Deploy: npm run deploy:thu   ·   Khoá bí mật: npx wrangler secret put SUPABASE_SECRET_KEY --env thu
     "thu": {
-      "name": "webapp-qlbh-mau-thu",
+      "name": "thien-loc-crm-thu",
       "vars": {
-        "SUPABASE_URL": "https://MA-PROJECT-THU.supabase.co",
+        "SUPABASE_URL": "https://gkrrcfkmvnrfvucxwvxq.supabase.co",
         "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_KHOA-CUA-PROJECT-THU"
       }
     }
