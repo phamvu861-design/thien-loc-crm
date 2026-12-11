@@ -27,7 +27,7 @@
     "thu": {
       "name": "thien-loc-crm-thu",
       "vars": {
-        "SUPABASE_URL": "https://gkrrcfkmvnrfvucxwvxq.supabase.co",
+        "SUPABASE_URL": "https://pirdmoqptphvfdfkaupt.supabase.co",
         "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_abFhUauR9Jkg3dJDSzVaSw_MyLrPD_N"
       }
     }
