@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Tên Worker = tên app. Địa chỉ web: https://<name>.<tên-tài-khoản>.workers.dev
+  "name": "webapp-qlbh-mau",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Giao diện React là SPA: đường dẫn lạ trả về index.html
+    "not_found_handling": "single-page-application",
+    // Chỉ /api/* chạy qua Worker; còn lại phục vụ file tĩnh
+    "run_worker_first": ["/api/*"]
+  },
+  // ===== BẢN THẬT (production) — trỏ vào project Supabase THẬT =====
+  // URL và khoá publishable là thông tin công khai.
+  // KHOÁ BÍ MẬT đặt riêng bằng lệnh: npx wrangler secret put SUPABASE_SECRET_KEY
+  "vars": {
+    "SUPABASE_URL": "https://MA-PROJECT-THAT.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_KHOA-CUA-PROJECT-THAT"
+  },
+  "env": {
+    // ===== BẢN THỬ — Worker riêng, trỏ vào project Supabase THỬ =====
+    // Deploy: npm run deploy:thu   ·   Khoá bí mật: npx wrangler secret put SUPABASE_SECRET_KEY --env thu
+    "thu": {
+      "name": "webapp-qlbh-mau-thu",
+      "vars": {
+        "SUPABASE_URL": "https://MA-PROJECT-THU.supabase.co",
+        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_KHOA-CUA-PROJECT-THU"
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "webapp-qlbh-mau",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --mode thu && concurrently -k -n api,web \"wrangler dev --env thu --port 8787\" \"vite --mode thu\"",
+    "build": "vite build",
+    "deploy:thu": "vite build --mode thu && wrangler deploy --env thu",
+    "deploy": "vite build && wrangler deploy",
+    "test:db": "echo 'Mở supabase/tests/kiem-thu-quyen.sql, dán vào SQL Editor của project THỬ rồi bấm Run.'"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1",
+    "concurrently": "^9.2.1"
+  }
+}
