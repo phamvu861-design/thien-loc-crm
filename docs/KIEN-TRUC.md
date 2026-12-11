@@ -55,7 +55,15 @@ Thêm vai trò mới: sửa `check (role in (...))` của `profiles` bằng migr
 | `orders` / `order_items` | Đơn bán và dòng hàng | `status`: confirmed / cancelled |
 | `payments` | Phiếu thu tiền của đơn | |
 | `audit_log` | Nhật ký mọi thao tác ghi | chỉ admin đọc |
-| `doc_counters` | Bộ đếm sinh mã DH-/PT-/KH- theo ngày | không ai đọc trực tiếp |
+| `doc_counters` | Bộ đếm sinh mã DH-/PT-/KH-/BG- theo ngày | không ai đọc trực tiếp |
+| `customer_stage_log` | Lịch sử chuyển giai đoạn khách (v0.3) | `customers.stage` là giai đoạn hiện tại |
+| `quotes` / `quote_items` | Báo giá và dòng báo giá (v0.3) | Đơn giá **đã gồm VAT**. `status`: draft / sent / accepted / rejected. Dòng có thể không gắn sản phẩm (công lắp đặt) |
+
+**Giai đoạn khách** (`customers.stage`): new (Mới liên hệ) → surveyed (Đã khảo sát) → quoted (Đã báo giá) →
+contracted (Đã ký HĐ) → installing (Đang lắp đặt) → accepted (Đã nghiệm thu) → maintaining (Đang bảo trì); lost (Không thành công).
+Tạo báo giá cho khách đang ở new/surveyed thì tự chuyển sang quoted.
+
+`products.warranty_months`: bảo hành (tháng), chép vào dòng báo giá; v0.4 dùng để tính lịch bảo trì 4 tháng/lần theo thời hạn dài nhất.
 
 View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `order_summary` (đơn + `paid` + `debt`).
 
@@ -74,9 +82,12 @@ View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `orde
 | `branch_save(p jsonb)` | admin | Thêm/sửa chi nhánh |
 | `admin_save_user(p jsonb)` | admin | Sửa vai trò, trạng thái, chi nhánh của nhân sự. Chỉ 1 chi nhánh: tự gán |
 | `dashboard_summary(from, to, branch)` | mọi vai trò (RLS lọc) | Số liệu Tổng quan |
+| `customer_set_stage(p_customer, p_stage, p_note)` | admin, manager, sales, technician; installer chỉ installing → accepted | Chuyển giai đoạn khách, ghi lịch sử |
+| `quote_save(p jsonb)` | admin, manager, sales | Tạo/sửa báo giá (thay toàn bộ dòng). Chặn sửa báo giá đã được khách chọn |
+| `quote_set_status(p_id, p_status)` | admin, manager, sales | Đổi trạng thái; chọn 1 bản thì các bản khác thành "không chọn" |
 
 Hàm nội bộ (không cấp cho trình duyệt): `require_role`, `require_branch`, `log_audit`,
-`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`.
+`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`, `set_customer_stage_internal`.
 
 ## 5. API máy chủ (`worker/index.js`)
 
@@ -93,6 +104,8 @@ Biến môi trường Worker: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (trong 
 
 ```
 src/              giao diện React (App.jsx = menu + đăng nhập; pages/ = từng trang)
+                  #/khach/<id> = chi tiết khách; #/bao-gia/<id> = trang in báo giá (không menu)
+src/lib/congTy.js thông tin công ty in trên báo giá (tên, MST, địa chỉ, tài khoản, logo)
 worker/index.js   API phía máy chủ trên Cloudflare
 supabase/
   migrations/     SQL tạo database, chạy theo thứ tự tên file

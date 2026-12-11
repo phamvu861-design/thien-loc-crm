@@ -4,5 +4,6 @@ Mỗi lần phát hành ghi một dòng ở đây và một file chi tiết tron
 
 | Phiên bản | Ngày | Nội dung | Migration |
 |---|---|---|---|
+| 0.3.0 | 11/12/2026 | Chi tiết khách hàng: tiến độ (giai đoạn + lịch sử), báo giá nhiều phương án, in / lưu PDF; bảo hành sản phẩm | 20261212000001 |
 | 0.2.0 | 11/12/2026 | Đổi tên Thiên Lộc CRM; thêm vai trò Kỹ thuật khảo sát, Đội lắp đặt; 1 chi nhánh mặc định, ẩn ô chọn chi nhánh khi chỉ có 1 | 20261211000001 |
 | 0.1.0 | 11/12/2026 | Bộ mã mẫu: đăng nhập, chi nhánh, nhân sự, khách hàng, sản phẩm, kho, đơn hàng, thu tiền, công nợ, tổng quan | 0001 → 0005 |

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
-import { money, num } from '../lib/format'
+import { money, num, warranty } from '../lib/format'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 
 export default function SanPham() {
@@ -23,7 +23,7 @@ export default function SanPham() {
       <h1>Sản phẩm & tồn kho</h1>
       <div className="filters">
         <BranchSelect label="Xem tồn kho tại" branches={me.branches} value={branch} onChange={setBranch} />
-        {canEdit && <button className="primary" onClick={() => setEdit({ unit: 'cái', price: 0, cost: 0 })}>+ Thêm sản phẩm</button>}
+        {canEdit && <button className="primary" onClick={() => setEdit({ unit: 'cái', price: 0, cost: 0, warranty_months: 0 })}>+ Thêm sản phẩm</button>}
         {canStock && <button onClick={() => setStockForm(true)}>Nhập / xuất kho</button>}
       </div>
       <Status loading={products.loading} error={products.error} />
@@ -33,6 +33,7 @@ export default function SanPham() {
           { key: 'name', label: 'Tên hàng', render: (r) => <>{r.name} {!r.active && <span className="tag red">Ngừng bán</span>}</> },
           { key: 'unit', label: 'ĐVT' },
           { key: 'price', label: 'Giá bán', align: 'right', render: (r) => money(r.price) },
+          { key: 'warranty', label: 'Bảo hành', render: (r) => warranty(r.warranty_months) },
           { key: 'stock', label: 'Tồn', align: 'right', render: (r) => num(qty(r.id)) },
         ]} />
       )}
@@ -54,6 +55,7 @@ function SuaSanPham({ value, onClose, onSaved }) {
         <Field label="Đơn vị tính"><input value={f.unit || ''} onChange={set('unit')} /></Field>
         <Field label="Giá bán (đ)"><input type="number" value={f.price} onChange={set('price')} /></Field>
         <Field label="Giá vốn (đ)"><input type="number" value={f.cost} onChange={set('cost')} /></Field>
+        <Field label="Bảo hành (tháng)"><input type="number" min="0" value={f.warranty_months ?? 0} onChange={set('warranty_months')} /></Field>
         {f.id && <label className="check"><input type="checkbox" checked={f.active} onChange={set('active')} /> Đang bán</label>}
       </div>
     </Modal>

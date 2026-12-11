@@ -10,6 +10,8 @@ import SanPham from './pages/SanPham'
 import CongNo from './pages/CongNo'
 import NhanSu from './pages/NhanSu'
 import ChiNhanh from './pages/ChiNhanh'
+import KhachHangChiTiet from './pages/KhachHangChiTiet'
+import BaoGiaIn from './pages/BaoGiaIn'
 
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
 // Ẩn menu chỉ để gọn giao diện; QUYỀN THẬT được kiểm tra trong database.
@@ -22,6 +24,8 @@ const PAGES = [
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
   { path: 'chi-nhanh', label: 'Chi nhánh', el: ChiNhanh, roles: ['admin'] },
+  // Trang không hiện trên menu, mở bằng #/khach/<id>
+  { path: 'khach', label: 'Khách hàng', el: KhachHangChiTiet, hidden: true, menu: 'khach-hang' },
 ]
 
 const MeContext = createContext(null)
@@ -83,8 +87,12 @@ export default function App() {
   )
   if (!me) return <div className="center muted">Đang tải hồ sơ…</div>
 
+  const [base, param] = path.split('/')
+  // Trang in báo giá: không có menu, để in / lưu PDF cho gọn
+  if (base === 'bao-gia' && param) return <MeContext.Provider value={me}><BaoGiaIn id={param} /></MeContext.Provider>
+
   const visible = PAGES.filter((p) => !p.roles || p.roles.includes(me.role))
-  const page = visible.find((p) => p.path === path) || visible[0]
+  const page = visible.find((p) => p.path === base) || visible.find((p) => !p.hidden)
   const Page = page.el
 
   return (
@@ -96,8 +104,8 @@ export default function App() {
             {import.meta.env.VITE_APP_ENV === 'thu' && <span className="env-badge">BẢN THỬ</span>}
           </div>
           <nav>
-            {visible.map((p) => (
-              <a key={p.path} href={'#/' + p.path} className={p === page ? 'active' : ''} onClick={() => setMenuOpen(false)}>
+            {visible.filter((p) => !p.hidden).map((p) => (
+              <a key={p.path} href={'#/' + p.path} className={p === page || p.path === page.menu ? 'active' : ''} onClick={() => setMenuOpen(false)}>
                 {p.label}
               </a>
             ))}
@@ -110,7 +118,7 @@ export default function App() {
         </aside>
         <main>
           <button className="menu-btn ghost" onClick={() => setMenuOpen(!menuOpen)}>☰ Menu</button>
-          <Page />
+          <Page param={param} />
         </main>
       </div>
     </MeContext.Provider>
