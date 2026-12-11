@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { useMe } from '../App'
+import { rpc } from '../lib/api'
+import { money, num, date, today, firstOfMonth } from '../lib/format'
+import { useLoad, Status, Table, Field } from '../components/ui'
+
+export default function TongQuan() {
+  const me = useMe()
+  const [from, setFrom] = useState(firstOfMonth())
+  const [to, setTo] = useState(today())
+  const [branch, setBranch] = useState('')
+  const { data, loading, error } = useLoad(
+    () => rpc('dashboard_summary', { p_from: from, p_to: to, p_branch: branch || null }),
+    [from, to, branch],
+  )
+  const max = Math.max(1, ...(data?.by_day || []).map((d) => Number(d.revenue)))
+
+  return (
+    <section>
+      <h1>Tổng quan</h1>
+      <div className="filters">
+        <Field label="Từ ngày"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="Đến ngày"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <Field label="Chi nhánh">
+          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+            <option value="">Tất cả chi nhánh được xem</option>
+            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </Field>
+      </div>
+      <Status loading={loading} error={error} />
+      {data && (
+        <>
+          <div className="stats">
+            <div className="stat"><span>Doanh số</span><b>{money(data.revenue)}</b></div>
+            <div className="stat"><span>Số đơn</span><b>{num(data.orders)}</b></div>
+            <div className="stat"><span>Đã thu trong kỳ</span><b>{money(data.collected)}</b></div>
+            <div className="stat warn"><span>Tổng công nợ hiện tại</span><b>{money(data.debt_all)}</b></div>
+          </div>
+          <div className="grid2">
+            <div className="card">
+              <h3>Doanh số theo ngày</h3>
+              {data.by_day.length === 0 ? <p className="muted">Chưa có đơn trong kỳ.</p> : (
+                <div className="bars">
+                  {data.by_day.map((d) => (
+                    <div key={d.day} className="bar-row">
+                      <span>{date(d.day)}</span>
+                      <div className="bar"><i style={{ width: (Number(d.revenue) / max) * 100 + '%' }} /></div>
+                      <span className="right">{money(d.revenue)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="card">
+              <h3>Sản phẩm bán chạy</h3>
+              <Table
+                rows={data.top_products}
+                columns={[
+                  { key: 'name', label: 'Sản phẩm' },
+                  { key: 'qty', label: 'SL', align: 'right', render: (r) => num(r.qty) },
+                  { key: 'amount', label: 'Thành tiền', align: 'right', render: (r) => money(r.amount) },
+                ]}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
