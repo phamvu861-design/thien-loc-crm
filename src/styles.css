@@ -136,3 +136,15 @@ h1 .tag { vertical-align: middle; font-size: 13px; margin-left: 8px; }
   .a4 { width: auto; min-height: 0; margin: 0; padding: 12mm 14mm; }
   .doc-table tr { break-inside: avoid; }
 }
+
+/* ===== v0.4: hợp đồng, lịch bảo trì ===== */
+.badge { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 6px; border-radius: 99px;
+         background: var(--danger); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+.contract { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.contract:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.contract .info-grid { margin-bottom: 8px; }
+.row-actions.wrap { flex-wrap: wrap; }
+.file-btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+.file-btn input { display: none; }
+.card.remind { border-left: 4px solid var(--warn); }
+td select { width: auto; min-width: 150px; }

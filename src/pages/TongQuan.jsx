@@ -3,6 +3,7 @@ import { useMe } from '../App'
 import { rpc } from '../lib/api'
 import { money, num, date, today, firstOfMonth } from '../lib/format'
 import { useLoad, Status, Table, Field, BranchSelect } from '../components/ui'
+import { BangBaoTri, loadUpcoming } from './LichBaoTri'
 
 export default function TongQuan() {
   const me = useMe()
@@ -13,6 +14,7 @@ export default function TongQuan() {
     () => rpc('dashboard_summary', { p_from: from, p_to: to, p_branch: branch || null }),
     [from, to, branch],
   )
+  const maint = useLoad(loadUpcoming, [])
   const max = Math.max(1, ...(data?.by_day || []).map((d) => Number(d.revenue)))
 
   return (
@@ -22,6 +24,14 @@ export default function TongQuan() {
         <Field label="Từ ngày"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="Đến ngày"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <BranchSelect branches={me.branches} value={branch} onChange={setBranch} allLabel="Tất cả chi nhánh được xem" />
+      </div>
+      <div className="card remind">
+        <div className="card-head">
+          <h3>Nhắc bảo trì: quá hạn và 7 ngày tới {maint.data?.length > 0 && <span className="badge">{maint.data.length}</span>}</h3>
+          <a href="#/lich-bao-tri">Xem lịch bảo trì →</a>
+        </div>
+        <Status loading={maint.loading} error={maint.error} />
+        {maint.data && <BangBaoTri rows={maint.data} onChanged={maint.reload} empty="Không có lịch nào quá hạn hoặc trong 7 ngày tới." />}
       </div>
       <Status loading={loading} error={error} />
       {data && (

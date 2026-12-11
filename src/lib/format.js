@@ -41,3 +41,11 @@ export function docSoTien(so) {
   const s = out.join(' ')
   return s.charAt(0).toUpperCase() + s.slice(1) + ' đồng'
 }
+
+// Lịch bảo trì: số ngày còn lại (âm = quá hạn) và nhãn hiển thị
+export const daysLeft = (d) => Math.round((new Date(d) - new Date(today())) / 86400000)
+export function dueLabel(d, status) {
+  if (status === 'done') return 'Đã bảo trì'
+  const n = daysLeft(d)
+  return n < 0 ? `Quá hạn ${-n} ngày` : n === 0 ? 'Hôm nay' : `Còn ${n} ngày`
+}

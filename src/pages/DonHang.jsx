@@ -50,7 +50,7 @@ export function ChiTietDon({ order, onClose, onChanged }) {
   const me = useMe()
   const [amount, setAmount] = useState(order.debt)
   const [method, setMethod] = useState('cash')
-  const items = useLoad(() => select('order_items', 'qty, price, amount, products(name, unit)', (x) => x.eq('order_id', order.id)), [order.id])
+  const items = useLoad(() => select('order_items', 'qty, price, amount, description, products(name, unit)', (x) => x.eq('order_id', order.id)), [order.id])
   const pays = useLoad(() => select('payments', '*', (x) => x.eq('order_id', order.id).order('created_at')), [order.id])
 
   return (
@@ -61,7 +61,7 @@ export function ChiTietDon({ order, onClose, onChanged }) {
       <h4>Sản phẩm</h4>
       <Status loading={items.loading} error={items.error} />
       <Table rows={items.data} columns={[
-        { key: 'name', label: 'Sản phẩm', render: (r) => r.products?.name },
+        { key: 'name', label: 'Sản phẩm', render: (r) => r.products?.name || r.description },
         { key: 'qty', label: 'SL', align: 'right' },
         { key: 'price', label: 'Đơn giá', align: 'right', render: (r) => money(r.price) },
         { key: 'amount', label: 'Thành tiền', align: 'right', render: (r) => money(r.amount) },

@@ -12,11 +12,13 @@ import NhanSu from './pages/NhanSu'
 import ChiNhanh from './pages/ChiNhanh'
 import KhachHangChiTiet from './pages/KhachHangChiTiet'
 import BaoGiaIn from './pages/BaoGiaIn'
+import LichBaoTri from './pages/LichBaoTri'
 
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
 // Ẩn menu chỉ để gọn giao diện; QUYỀN THẬT được kiểm tra trong database.
 const PAGES = [
   { path: 'tong-quan', label: 'Tổng quan', el: TongQuan, roles: ['admin', 'manager', 'accountant', 'sales'] },
+  { path: 'lich-bao-tri', label: 'Lịch bảo trì', el: LichBaoTri, badge: true },
   { path: 'tao-don', label: 'Tạo đơn', el: TaoDon, roles: ['admin', 'manager', 'sales'] },
   { path: 'don-hang', label: 'Đơn hàng', el: DonHang },
   { path: 'cong-no', label: 'Công nợ', el: CongNo, roles: ['admin', 'manager', 'accountant', 'sales'] },
@@ -49,6 +51,7 @@ export default function App() {
   const [me, setMe] = useState(null)
   const [meError, setMeError] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [due, setDue] = useState(0) // số lịch bảo trì cần nhắc (quá hạn + 7 ngày tới)
   const path = useHashPath()
 
   useEffect(() => {
@@ -76,6 +79,18 @@ export default function App() {
       }
     })()
   }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Đếm lịch bảo trì cần nhắc, cập nhật mỗi 5 phút và khi đổi trang
+  useEffect(() => {
+    if (!me) return
+    const d = new Date(); d.setDate(d.getDate() + 7)
+    const load = () => supabase.from('maintenance').select('id', { count: 'exact', head: true })
+      .eq('status', 'pending').lte('due_date', d.toLocaleDateString('sv-SE'))
+      .then(({ count }) => setDue(count || 0))
+    load()
+    const t = setInterval(load, 5 * 60 * 1000)
+    return () => clearInterval(t)
+  }, [me, path])
 
   if (session === undefined) return <div className="center muted">Đang tải…</div>
   if (!session) return <DangNhap />
@@ -107,6 +122,7 @@ export default function App() {
             {visible.filter((p) => !p.hidden).map((p) => (
               <a key={p.path} href={'#/' + p.path} className={p === page || p.path === page.menu ? 'active' : ''} onClick={() => setMenuOpen(false)}>
                 {p.label}
+                {p.badge && due > 0 && <span className="badge" title="Quá hạn hoặc trong 7 ngày tới">{due}</span>}
               </a>
             ))}
           </nav>

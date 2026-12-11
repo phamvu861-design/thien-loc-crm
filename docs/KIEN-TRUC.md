@@ -51,12 +51,15 @@ Thêm vai trò mới: sửa `check (role in (...))` của `profiles` bằng migr
 | `user_branches` | Nhân sự ↔ chi nhánh được làm việc | |
 | `customers` | Khách hàng | `branch_id` rỗng = dùng chung |
 | `products` | Sản phẩm, giá bán, giá vốn | |
+| `order_items` | (từ v0.4) `product_id` có thể rỗng khi dòng là công lắp đặt; khi đó dùng `description` | dòng không sản phẩm không trừ kho |
 | `stock_moves` | Mọi lần hàng vào/ra kho | qty dương = vào, âm = ra |
 | `orders` / `order_items` | Đơn bán và dòng hàng | `status`: confirmed / cancelled |
 | `payments` | Phiếu thu tiền của đơn | |
 | `audit_log` | Nhật ký mọi thao tác ghi | chỉ admin đọc |
-| `doc_counters` | Bộ đếm sinh mã DH-/PT-/KH-/BG- theo ngày | không ai đọc trực tiếp |
+| `doc_counters` | Bộ đếm sinh mã DH-/PT-/KH-/BG-/HD- theo ngày | không ai đọc trực tiếp |
 | `customer_stage_log` | Lịch sử chuyển giai đoạn khách (v0.3) | `customers.stage` là giai đoạn hiện tại |
+| `contracts` | Hợp đồng (v0.4), lập từ 1 báo giá (`quote_id` unique) | Tạo kèm 1 đơn hàng (`order_id`) để thu tiền theo đợt. `accept_date` = ngày nghiệm thu; `warranty_months` mặc định = bảo hành dài nhất trong báo giá (0 → 12); `file_path` = file scan trong Storage `hop-dong/<contract_id>/...` |
+| `maintenance` | Lịch bảo trì (v0.4) | `seq` lần thứ; `status` pending/done; `assignee_id` người được giao. Đọc: admin/manager/accountant thấy hết (theo chi nhánh), người khác chỉ thấy lịch giao cho mình |
 | `quotes` / `quote_items` | Báo giá và dòng báo giá (v0.3) | Đơn giá **đã gồm VAT**. `status`: draft / sent / accepted / rejected. Dòng có thể không gắn sản phẩm (công lắp đặt) |
 
 **Giai đoạn khách** (`customers.stage`): new (Mới liên hệ) → surveyed (Đã khảo sát) → quoted (Đã báo giá) →
@@ -84,10 +87,20 @@ View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `orde
 | `dashboard_summary(from, to, branch)` | mọi vai trò (RLS lọc) | Số liệu Tổng quan |
 | `customer_set_stage(p_customer, p_stage, p_note)` | admin, manager, sales, technician; installer chỉ installing → accepted | Chuyển giai đoạn khách, ghi lịch sử |
 | `quote_save(p jsonb)` | admin, manager, sales | Tạo/sửa báo giá (thay toàn bộ dòng). Chặn sửa báo giá đã được khách chọn |
-| `quote_set_status(p_id, p_status)` | admin, manager, sales | Đổi trạng thái; chọn 1 bản thì các bản khác thành "không chọn" |
+| `quote_set_status(p_id, p_status)` | admin, manager, sales | Đổi trạng thái; chọn 1 bản thì các bản khác thành "không chọn". Chặn khi báo giá đã lập HĐ |
+| `contract_create(p jsonb)` | admin, manager, sales | Lập HĐ từ báo giá: tạo đơn, trừ kho thiết bị từ danh mục (thiếu thì chặn), dòng tự nhập không trừ kho; khách → Đã ký HĐ; sinh lịch nếu có ngày nghiệm thu |
+| `contract_update(p jsonb)` | admin, manager, sales | Sửa ngày nghiệm thu, bảo hành, người phụ trách, file scan, ghi chú; tính lại các lần bảo trì chưa làm |
+| `maintenance_done(p_id, p_note, p_done_on)` | admin, manager, hoặc người được giao | Xác nhận đã bảo trì; lần đầu xong thì khách → Đang bảo trì |
+| `maintenance_assign(p_id, p_user)` | admin, manager | Giao 1 lần bảo trì cho nhân viên |
+
+`customer_set_stage` (từ v0.4): chuyển sang "Đã nghiệm thu" thì ghi ngày hôm nay vào hợp đồng mới nhất chưa nghiệm thu và sinh lịch bảo trì.
+
+**Lịch bảo trì**: 4 tháng/lần tính từ ngày nghiệm thu, các lần có ngày ≤ ngày nghiệm thu + bảo hành
+(24 tháng → 6 lần). Nhắc trên app: số đỏ cạnh menu "Lịch bảo trì" và ô "Nhắc bảo trì" ở Tổng quan
+(quá hạn + 7 ngày tới). Chưa gửi email/Zalo/SMS.
 
 Hàm nội bộ (không cấp cho trình duyệt): `require_role`, `require_branch`, `log_audit`,
-`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`, `set_customer_stage_internal`.
+`next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`, `set_customer_stage_internal`, `regen_maintenance`.
 
 ## 5. API máy chủ (`worker/index.js`)
 

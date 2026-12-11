@@ -5,13 +5,16 @@ import { money, num, date, STAGE_LABEL, QUOTE_STATUS_LABEL } from '../lib/format
 import { useLoad, Status, Table, Field, ActionButton } from '../components/ui'
 import { SuaKhach, StageTag } from './KhachHang'
 import BaoGiaForm from './BaoGiaForm'
+import HopDong from './HopDong'
 
-// Trang chi tiết khách hàng: thông tin, tiến độ, báo giá. Mở bằng #/khach/<id>
+// Trang chi tiết khách hàng: thông tin, tiến độ, báo giá, hợp đồng + lịch bảo trì. Mở bằng #/khach/<id>
 export default function KhachHangChiTiet({ param: id }) {
   const me = useMe()
   const [edit, setEdit] = useState(false)
+  const [ver, setVer] = useState(0) // tăng để các phần tải lại sau khi thay đổi
   const cust = useLoad(() => select('customers', '*, branches(name)', (x) => x.eq('id', id).maybeSingle()), [id])
   const c = cust.data
+  const reloadAll = () => { setVer((v) => v + 1); cust.reload() }
 
   if (cust.loading) return <Status loading />
   if (cust.error || !c) return <section><p className="error">{cust.error || 'Không tìm thấy khách hàng.'}</p></section>
@@ -29,8 +32,9 @@ export default function KhachHangChiTiet({ param: id }) {
       </div>
       {edit && <SuaKhach value={c} branches={me.branches} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); cust.reload() }} />}
 
-      <TienDo customer={c} onChanged={cust.reload} />
-      <BaoGia customer={c} onChanged={cust.reload} />
+      <TienDo customer={c} onChanged={reloadAll} />
+      <BaoGia customer={c} ver={ver} onChanged={reloadAll} />
+      <HopDong customer={c} ver={ver} onChanged={reloadAll} />
     </section>
   )
 }
@@ -90,11 +94,11 @@ function TienDo({ customer: c, onChanged }) {
   )
 }
 
-function BaoGia({ customer: c, onChanged }) {
+function BaoGia({ customer: c, ver, onChanged }) {
   const me = useMe()
   const [form, setForm] = useState(null)
   const canQuote = ['admin', 'manager', 'sales'].includes(me.role)
-  const quotes = useLoad(() => select('quotes', '*', (x) => x.eq('customer_id', c.id).order('created_at')), [c.id])
+  const quotes = useLoad(() => select('quotes', '*', (x) => x.eq('customer_id', c.id).order('created_at')), [c.id, ver])
 
   async function openEdit(q) {
     const items = await select('quote_items', '*', (x) => x.eq('quote_id', q.id).order('sort'))
