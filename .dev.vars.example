@@ -2,5 +2,5 @@
 # Chép thành .dev.vars.thu  — KHÔNG đưa file này lên Git.
 # Trên Cloudflare thật đặt khoá bằng: npx wrangler secret put SUPABASE_SECRET_KEY [--env thu]
 SUPABASE_URL=https://gkrrcfkmvnrfvucxwvxq.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_KHOA-CUA-PROJECT-THU
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_abFhUauR9Jkg3dJDSzVaSw_MyLrPD_N
 SUPABASE_SECRET_KEY=sb_secret_KHOA-BI-MAT-CUA-PROJECT-THU
