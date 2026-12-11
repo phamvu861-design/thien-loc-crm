@@ -148,3 +148,4 @@ h1 .tag { vertical-align: middle; font-size: 13px; margin-left: 8px; }
 .file-btn input { display: none; }
 .card.remind { border-left: 4px solid var(--warn); }
 td select { width: auto; min-width: 150px; }
+button.link { color: var(--primary); padding-left: 0; margin-top: 6px; }

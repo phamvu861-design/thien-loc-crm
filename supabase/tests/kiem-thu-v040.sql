@@ -120,6 +120,16 @@ begin
   if (select min(due_date) from public.maintenance where contract_id = v_hd) <> (current_date + interval '4 months')::date then
     raise exception 'LỖI KIỂM THỬ: lần bảo trì đầu sai ngày';
   end if;
+end $$;
+
+-- Từ v0.4.1 không xác nhận được trước hạn quá 7 ngày: giả lập lần 1 đã đến hạn
+reset role;
+update public.maintenance set due_date = current_date
+where seq = 1 and contract_id = (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+do $$
+declare v_hd uuid := (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c1'); ok boolean;
+begin
   -- Xác nhận lần 1 → khách sang Đang bảo trì
   perform public.maintenance_done((select id from public.maintenance where contract_id = v_hd and seq = 1), 'Vệ sinh tấm pin, hệ chạy tốt');
   if (select stage from public.customers where id = '30000000-0000-0000-0000-0000000000c1') <> 'maintaining' then

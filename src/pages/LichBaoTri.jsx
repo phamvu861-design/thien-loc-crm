@@ -24,7 +24,9 @@ export function BangBaoTri({ rows, onChanged, showCustomer = true, empty }) {
   const staff = useLoad(() => (['admin', 'manager'].includes(me.role)
     ? select('profiles', 'id, full_name, role', (x) => x.eq('active', true).in('role', ['technician', 'installer', 'manager']).order('full_name'))
     : Promise.resolve([])), [me.role])
-  const canDo = (m) => m.status === 'pending' && (['admin', 'manager'].includes(me.role) || m.assignee_id === me.id)
+  // Chỉ xác nhận khi quá hạn hoặc còn ≤ 7 ngày (database cũng chặn)
+  const canDo = (m) => m.status === 'pending' && daysLeft(m.due_date) <= 7 &&
+    (['admin', 'manager'].includes(me.role) || m.assignee_id === me.id)
 
   return (
     <>

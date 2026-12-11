@@ -39,6 +39,7 @@ export default function HopDong({ customer: c, ver, onChanged }) {
 
 function MotHopDong({ k, canEdit, ver, onChanged }) {
   const [edit, setEdit] = useState(false)
+  const [all, setAll] = useState(false) // mặc định chỉ hiện lần đã làm + lần sắp tới
   const maint = useLoad(() => select('maintenance',
     'id, seq, due_date, status, done_on, result_note, assignee_id, contracts(id, code, customer_id, customers(name)), assignee:profiles!maintenance_assignee_id_fkey(full_name)',
     (x) => x.eq('contract_id', k.id).order('seq')), [k.id, ver, k.accept_date, k.warranty_months])
@@ -87,7 +88,20 @@ function MotHopDong({ k, canEdit, ver, onChanged }) {
       {!k.accept_date ? <p className="muted">Lịch bảo trì tự tạo khi có ngày nghiệm thu.</p> : (
         <>
           <Status loading={maint.loading} error={maint.error} />
-          {maint.data && <BangBaoTri rows={maint.data} showCustomer={false} onChanged={maint.reload} />}
+          {maint.data && (() => {
+            const next = maint.data.find((m) => m.status === 'pending')
+            const rows = all ? maint.data : maint.data.filter((m) => m.status === 'done' || m === next)
+            return (
+              <>
+                <BangBaoTri rows={rows} showCustomer={false} onChanged={maint.reload} />
+                {maint.data.length > rows.length || all ? (
+                  <button className="ghost link" onClick={() => setAll(!all)}>
+                    {all ? 'Thu gọn: chỉ hiện lần đã làm và lần sắp tới' : `Xem toàn bộ ${maint.data.length} lần bảo trì`}
+                  </button>
+                ) : null}
+              </>
+            )
+          })()}
         </>
       )}
       {edit && <SuaHopDong k={k} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); onChanged() }} />}

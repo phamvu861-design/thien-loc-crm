@@ -90,7 +90,7 @@ View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `orde
 | `quote_set_status(p_id, p_status)` | admin, manager, sales | Đổi trạng thái; chọn 1 bản thì các bản khác thành "không chọn". Chặn khi báo giá đã lập HĐ |
 | `contract_create(p jsonb)` | admin, manager, sales | Lập HĐ từ báo giá: tạo đơn, trừ kho thiết bị từ danh mục (thiếu thì chặn), dòng tự nhập không trừ kho; khách → Đã ký HĐ; sinh lịch nếu có ngày nghiệm thu |
 | `contract_update(p jsonb)` | admin, manager, sales | Sửa ngày nghiệm thu, bảo hành, người phụ trách, file scan, ghi chú; tính lại các lần bảo trì chưa làm |
-| `maintenance_done(p_id, p_note, p_done_on)` | admin, manager, hoặc người được giao | Xác nhận đã bảo trì; lần đầu xong thì khách → Đang bảo trì |
+| `maintenance_done(p_id, p_note, p_done_on)` | admin, manager, hoặc người được giao | Xác nhận đã bảo trì; chỉ khi quá hạn hoặc còn ≤ 7 ngày (v0.4.1); lần đầu xong thì khách → Đang bảo trì |
 | `maintenance_assign(p_id, p_user)` | admin, manager | Giao 1 lần bảo trì cho nhân viên |
 
 `customer_set_stage` (từ v0.4): chuyển sang "Đã nghiệm thu" thì ghi ngày hôm nay vào hợp đồng mới nhất chưa nghiệm thu và sinh lịch bảo trì.
