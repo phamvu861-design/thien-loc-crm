@@ -22,10 +22,6 @@ insert into public.customers(id, code, name, branch_id) values
   ('30000000-0000-0000-0000-0000000000c1', 'KH-TEST-C1', 'Khách C1', '10000000-0000-0000-0000-0000000000c1'),
   ('30000000-0000-0000-0000-0000000000c2', 'KH-TEST-C2', 'Khách C2', '10000000-0000-0000-0000-0000000000c1');
 
--- Bảng tạm giữ mã HĐ giữa các bước (tạo trước khi đổi vai)
-create temp table t(k text primary key, v jsonb);
-grant all on t to authenticated;
-
 set local role authenticated;
 -- ===== ADMIN nhập kho: 10 tấm pin, 1 inverter =====
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c0","role":"authenticated"}', true);
@@ -50,7 +46,6 @@ begin
 
   r := public.contract_create(jsonb_build_object('quote_id', q1->>'id', 'sign_date', '2027-01-10',
          'assignee_id', '00000000-0000-0000-0000-0000000000c3'));
-  insert into t values ('hd', r);
   if (r->>'value')::numeric <> 44000000 then raise exception 'LỖI KIỂM THỬ: giá trị HĐ sai %', r; end if;
   select * into o from public.order_summary where code = r->>'order_code';
   if o.total <> 44000000 or o.debt <> 44000000 then raise exception 'LỖI KIỂM THỬ: đơn theo HĐ sai tổng/công nợ'; end if;
@@ -106,7 +101,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select public.customer_set_stage('30000000-0000-0000-0000-0000000000c1', 'installing', null);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}', true);
 do $$
-declare v_hd uuid := ((select v from t where k = 'hd')->>'id')::uuid; ok boolean;
+declare v_hd uuid := (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c1'); ok boolean;
 begin
   -- Đội lắp đặt không lập được HĐ
   ok := false;
@@ -140,7 +135,7 @@ end $$;
 -- ===== KỸ THUẬT (không được giao) không thấy lịch =====
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
 do $$
-declare v_hd uuid := ((select v from t where k = 'hd')->>'id')::uuid; ok boolean;
+declare v_hd uuid := (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c1'); ok boolean;
 begin
   if (select count(*) from public.maintenance) <> 0 then raise exception 'LỖI KIỂM THỬ: kỹ thuật thấy lịch không giao cho mình'; end if;
   if (select count(*) from public.contracts where id = v_hd) <> 1 then raise exception 'LỖI KIỂM THỬ: kỹ thuật không xem được HĐ'; end if;
@@ -154,7 +149,7 @@ end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
 reset role;
 do $$
-declare v_hd uuid := ((select v from t where k = 'hd')->>'id')::uuid;
+declare v_hd uuid := (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c1');
 begin
   set local role authenticated;
   perform public.contract_update(jsonb_build_object('id', v_hd, 'accept_date', '2027-03-01', 'warranty_months', 36));
@@ -183,11 +178,10 @@ begin
   q := public.quote_save('{"customer_id":"30000000-0000-0000-0000-0000000000c2","items":[{"description":"Sửa chữa","qty":1,"price":1000000}]}');
   r := public.contract_create(jsonb_build_object('quote_id', q->>'id', 'accept_date', '2027-01-01'));
   -- Bán hàng không phải người được giao nên RLS ẩn lịch: kiểm số lần bằng quyền quản trị bên dưới
-  insert into t values ('hd2', r);
 end $$;
 reset role;
 do $$ begin
-  if (select count(*) from public.maintenance where contract_id = ((select v from t where k = 'hd2')->>'id')::uuid) <> 3 then
+  if (select count(*) from public.maintenance where contract_id = (select id from public.contracts where customer_id = '30000000-0000-0000-0000-0000000000c2')) <> 3 then
     raise exception 'LỖI KIỂM THỬ: HĐ không bảo hành không mặc định 12 tháng (3 lần)';
   end if;
 end $$;
