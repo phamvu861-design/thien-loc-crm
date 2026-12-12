@@ -179,3 +179,9 @@ input.spec-input { font-size: 12px; padding: 4px 8px; margin-top: 4px; color: va
 .ok-text { color: #1a7f37; }
 button.pay-link { margin-top: 0; text-align: left; line-height: 1.35; }
 .link-box { background: #f3f7ff; border: 1px solid #d6e4ff; border-radius: 8px; padding: 8px 12px; }
+@media print {
+  .a4 { padding: 9mm 14mm; }
+  .doc-info td { padding: 1px 8px 1px 0; }
+  .doc-sign { margin-top: 14px; }
+  .doc-sign .sign-name, .doc-sign.three .sign-name { margin-top: 50px; }
+}
