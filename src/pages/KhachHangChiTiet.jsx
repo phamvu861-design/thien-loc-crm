@@ -6,6 +6,8 @@ import { useLoad, Status, Table, Field, ActionButton } from '../components/ui'
 import { SuaKhach, StageTag, KindTag } from './KhachHang'
 import BaoGiaForm from './BaoGiaForm'
 import HopDong from './HopDong'
+import { ChiTietDon } from './DonHang'
+import { MONEY_ROLES } from '../lib/lienKet'
 
 // Trang chi tiết khách hàng: thông tin, tiến độ, báo giá, hợp đồng + lịch bảo trì. Mở bằng #/khach/<id>
 export default function KhachHangChiTiet({ param: id }) {
@@ -105,6 +107,17 @@ function BaoGia({ customer: c, ver, onChanged }) {
   const [form, setForm] = useState(null)
   const canQuote = ['admin', 'manager', 'sales'].includes(me.role)
   const quotes = useLoad(() => select('quotes', '*', (x) => x.eq('customer_id', c.id).order('created_at')), [c.id, ver])
+  // Báo giá đã ký HĐ → đơn hàng thu tiền (đã thu / còn nợ)
+  const canMoney = MONEY_ROLES.includes(me.role)
+  const [order, setOrder] = useState(null)
+  const orders = useLoad(async () => {
+    if (!canMoney) return new Map()
+    const ks = await select('contracts', 'quote_id, order_id', (x) => x.eq('customer_id', c.id).not('order_id', 'is', null))
+    if (!ks.length) return new Map()
+    const os = await select('order_summary', '*', (x) => x.in('id', ks.map((k) => k.order_id)))
+    const byId = new Map(os.map((o) => [o.id, o]))
+    return new Map(ks.map((k) => [k.quote_id, byId.get(k.order_id)]).filter(([, o]) => o))
+  }, [c.id, ver, canMoney])
 
   async function openEdit(q) {
     const items = await select('quote_items', '*', (x) => x.eq('quote_id', q.id).order('sort'))
@@ -131,6 +144,17 @@ function BaoGia({ customer: c, ver, onChanged }) {
             {Object.entries(QUOTE_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         ) : QUOTE_STATUS_LABEL[r.status] },
+        ...(canMoney ? [{ key: 'pay', label: 'Đơn hàng · thu tiền', render: (r) => {
+          const o = orders.data?.get(r.id)
+          if (!o) return r.status === 'accepted' ? <span className="muted small">Chưa lập HĐ</span> : ''
+          return (
+            <button className="link pay-link" onClick={() => setOrder(o)}>
+              {o.code}<br />
+              <span className="small">Đã thu {money(o.paid)} · </span>
+              {o.debt > 0 ? <b className="debt-text small">Còn nợ {money(o.debt)}</b> : <span className="small ok-text">Đã thu đủ</span>}
+            </button>
+          )
+        } }] : []),
         { key: 'act', label: '', render: (r) => (
           <span className="row-actions">
             <button onClick={() => window.open('#/bao-gia/' + r.id, '_blank')}>In / PDF</button>
@@ -138,6 +162,7 @@ function BaoGia({ customer: c, ver, onChanged }) {
           </span>
         ) },
       ]} />
+      {order && <ChiTietDon order={order} inCustomer onClose={() => setOrder(null)} onChanged={() => { setOrder(null); onChanged() }} />}
       {form && (
         <BaoGiaForm customer={c} value={form} onClose={() => setForm(null)}
           onSaved={() => { setForm(null); quotes.reload(); onChanged() }} />

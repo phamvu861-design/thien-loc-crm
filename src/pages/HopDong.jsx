@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { money, date, today, warranty } from '../lib/format'
 import { useLoad, Status, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 import { BangBaoTri } from './LichBaoTri'
+import { ChiTietDon } from './DonHang'
+import { MONEY_ROLES } from '../lib/lienKet'
 
 const BUCKET = 'hop-dong'
 
@@ -38,6 +40,13 @@ export default function HopDong({ customer: c, ver, onChanged }) {
 }
 
 function MotHopDong({ k, canEdit, ver, onChanged }) {
+  const me = useMe()
+  const canMoney = MONEY_ROLES.includes(me.role)
+  const [openOrder, setOpenOrder] = useState(false)
+  const order = useLoad(() => (canMoney && k.order_id
+    ? select('order_summary', '*', (x) => x.eq('id', k.order_id).maybeSingle())
+    : Promise.resolve(null)), [k.order_id, ver, canMoney])
+  const o = order.data
   const [edit, setEdit] = useState(false)
   const [all, setAll] = useState(false) // mặc định chỉ hiện lần đã làm + lần sắp tới
   const maint = useLoad(() => select('maintenance',
@@ -67,12 +76,17 @@ function MotHopDong({ k, canEdit, ver, onChanged }) {
         <div><span className="muted">Ngày ký</span><b>{date(k.sign_date)}</b></div>
         <div><span className="muted">Giá trị (gồm VAT)</span><b>{money(k.value)}</b></div>
         <div><span className="muted">Theo báo giá</span><b>{k.quotes?.code}{k.quotes?.title ? ' · ' + k.quotes.title : ''}</b></div>
-        <div><span className="muted">Đơn hàng (thu tiền)</span><b>{k.orders?.code}</b></div>
+        <div><span className="muted">Đơn hàng (thu tiền)</span><b>{o ? <button className="link" onClick={() => setOpenOrder(true)}>{k.orders?.code}</button> : k.orders?.code}</b></div>
+        {o && <>
+          <div><span className="muted">Đã thu</span><b>{money(o.paid)}</b></div>
+          <div><span className="muted">Còn nợ</span><b>{o.debt > 0 ? <span className="debt-text">{money(o.debt)}</span> : <span className="ok-text">Đã thu đủ</span>}</b></div>
+        </>}
         <div><span className="muted">Ngày nghiệm thu</span><b>{k.accept_date ? date(k.accept_date) : <span className="warn-text">Chưa nghiệm thu</span>}</b></div>
         <div><span className="muted">Bảo hành</span><b>{warranty(k.warranty_months)}</b></div>
         <div><span className="muted">Phụ trách bảo trì</span><b>{k.assignee?.full_name || '—'}</b></div>
       </div>
       {k.note && <p className="muted">Ghi chú: {k.note}</p>}
+      {openOrder && o && <ChiTietDon order={o} inCustomer onClose={() => setOpenOrder(false)} onChanged={() => { setOpenOrder(false); onChanged() }} />}
       <div className="row-actions wrap">
         {canEdit && <button onClick={() => setEdit(true)}>Sửa / nhập ngày nghiệm thu</button>}
         {k.file_path && <ActionButton className="" onClick={openFile}>Xem file scan</ActionButton>}

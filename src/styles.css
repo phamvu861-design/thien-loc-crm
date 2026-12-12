@@ -173,3 +173,9 @@ input.spec-input { font-size: 12px; padding: 4px 8px; margin-top: 4px; color: va
 .a4 h4.doc-h { margin: 10px 0 4px; }
 .doc-sign { break-inside: avoid; }
 .doc-sign.three .sign-name { margin-top: 56px; }
+
+/* ===== v0.5.1: nối báo giá – hợp đồng – đơn hàng ===== */
+.debt-text { color: var(--danger); }
+.ok-text { color: #1a7f37; }
+button.pay-link { margin-top: 0; text-align: left; line-height: 1.35; }
+.link-box { background: #f3f7ff; border: 1px solid #d6e4ff; border-radius: 8px; padding: 8px 12px; }

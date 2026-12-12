@@ -4,6 +4,7 @@ Mỗi lần phát hành ghi một dòng ở đây và một file chi tiết tron
 
 | Phiên bản | Ngày | Nội dung | Migration |
 |---|---|---|---|
+| 0.5.1 | 12/12/2026 | Nối báo giá – hợp đồng – đơn hàng trên giao diện: đã thu / còn nợ ngay ở báo giá đã chốt và thẻ hợp đồng; cột + bộ lọc "Báo giá / HĐ" ở Đơn hàng, Công nợ | không có |
 | 0.5.0 | 12/12/2026 | Thông tin sản phẩm (hãng, model, xuất xứ, thông số, ảnh) + nút Thông tin; dòng thông tin SP trên báo giá; khách Cá nhân / Công ty (MST, người đại diện, người liên hệ); in / lưu PDF đơn hàng | 20261215000001 |
 | 0.4.1 | 11/12/2026 | Chỉ xác nhận "Đã bảo trì" khi quá hạn hoặc còn ≤ 7 ngày (database chặn); hợp đồng mặc định chỉ hiện lần đã làm + lần sắp tới | 20261214000001 |
 | 0.4.0 | 11/12/2026 | Hợp đồng từ báo giá (tạo đơn, trừ kho, file scan); lịch bảo trì 4 tháng/lần từ ngày nghiệm thu theo bảo hành dài nhất; nhắc bảo trì trên menu và Tổng quan | 20261213000001 |

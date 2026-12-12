@@ -72,6 +72,8 @@ View (đều `security_invoker`): `stock_levels` (tồn kho theo SP + CN), `orde
 
 Định nghĩa: **Công nợ của đơn = tổng đơn − tổng đã thu**; đơn huỷ có công nợ 0.
 
+Mối nối **Báo giá → Hợp đồng → Đơn hàng** nằm ở `contracts` (`quote_id`, `order_id`). Giao diện (v0.5.1, `src/lib/lienKet.js`) dùng nó để hiện đã thu / còn nợ ở báo giá đã chốt và thẻ hợp đồng, cột "Báo giá / HĐ" ở Đơn hàng và Công nợ. Tiền đã thu / còn nợ trong chi tiết khách chỉ hiện cho admin, manager, accountant, sales.
+
 ## 4. Hàm RPC giao diện được gọi
 
 | Hàm | Ai gọi được | Việc |

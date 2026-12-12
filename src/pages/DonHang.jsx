@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, date, today, firstOfMonth, METHOD_LABEL } from '../lib/format'
+import { loadOrderLinks } from '../lib/lienKet'
 import { useLoad, Status, Table, Field, Modal, ActionButton } from '../components/ui'
 
 export default function DonHang() {
@@ -9,13 +10,17 @@ export default function DonHang() {
   const [to, setTo] = useState(today())
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
+  const [loai, setLoai] = useState('')
   const list = useLoad(
     () => select('order_summary', '*, customers(name, phone), branches(name)', (x) =>
       x.gte('order_date', from).lte('order_date', to).order('created_at', { ascending: false }).limit(500)),
     [from, to],
   )
+  const links = useLoad(loadOrderLinks, [])
+  const lk = (r) => links.data?.get(r.id)
   const rows = (list.data || []).filter((r) =>
-    !q || [r.code, r.customers?.name, r.customers?.phone].join(' ').toLowerCase().includes(q.toLowerCase()))
+    (!q || [r.code, r.customers?.name, r.customers?.phone, lk(r)?.code, lk(r)?.quote_code].join(' ').toLowerCase().includes(q.toLowerCase())) &&
+    (!loai || (loai === 'hd') === !!lk(r)))
 
   return (
     <section>
@@ -23,7 +28,14 @@ export default function DonHang() {
       <div className="filters">
         <Field label="Từ ngày"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="Đến ngày"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-        <Field label="Tìm"><input placeholder="Mã đơn, tên, SĐT" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Tìm"><input placeholder="Mã đơn, tên, SĐT, mã BG/HĐ" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Loại đơn">
+          <select value={loai} onChange={(e) => setLoai(e.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="hd">Đơn từ hợp đồng</option>
+            <option value="le">Đơn bán lẻ</option>
+          </select>
+        </Field>
       </div>
       <Status loading={list.loading} error={list.error} />
       {list.data && (
@@ -34,6 +46,7 @@ export default function DonHang() {
             { key: 'code', label: 'Mã đơn' },
             { key: 'order_date', label: 'Ngày', render: (r) => date(r.order_date) },
             { key: 'customer', label: 'Khách', render: (r) => r.customers?.name || 'Khách lẻ' },
+            { key: 'link', label: 'Báo giá / HĐ', render: (r) => <NguonDon l={lk(r)} /> },
             { key: 'branch', label: 'Chi nhánh', render: (r) => r.branches?.name },
             { key: 'total', label: 'Tổng', align: 'right', render: (r) => money(r.total) },
             { key: 'debt', label: 'Còn nợ', align: 'right', render: (r) => (r.debt > 0 ? <b className="warn-text">{money(r.debt)}</b> : '—') },
@@ -46,8 +59,16 @@ export default function DonHang() {
   )
 }
 
-export function ChiTietDon({ order, onClose, onChanged }) {
+// Ô "Báo giá / HĐ" trong các bảng đơn hàng
+export function NguonDon({ l }) {
+  if (!l) return <span className="muted">Bán lẻ</span>
+  return <span className="small">{l.quote_code}<br /><span className="muted">{l.code}</span></span>
+}
+
+export function ChiTietDon({ order, onClose, onChanged, inCustomer }) {
   const me = useMe()
+  const hd = useLoad(() => select('contracts', 'code, sign_date, customer_id, quote_id, quotes(code, title)', (x) => x.eq('order_id', order.id).limit(1)), [order.id])
+  const k = hd.data?.[0]
   const [amount, setAmount] = useState(order.debt)
   const [method, setMethod] = useState('cash')
   const items = useLoad(() => select('order_items', 'qty, price, amount, description, products(name, unit)', (x) => x.eq('order_id', order.id)), [order.id])
@@ -55,7 +76,16 @@ export function ChiTietDon({ order, onClose, onChanged }) {
 
   return (
     <Modal title={`Đơn ${order.code}`} onClose={onClose}>
-      <p><button onClick={() => window.open('#/don-hang-in/' + order.id, '_blank')}>In / PDF đơn hàng</button></p>
+      {k && (
+        <p className="link-box">
+          Theo báo giá <b>{k.quotes?.code}</b>{k.quotes?.title && ' · ' + k.quotes.title} · Hợp đồng <b>{k.code}</b> ký {date(k.sign_date)}
+        </p>
+      )}
+      <p className="row-actions wrap">
+        <button onClick={() => window.open('#/don-hang-in/' + order.id, '_blank')}>In / PDF đơn hàng</button>
+        {k && <button onClick={() => window.open('#/bao-gia/' + k.quote_id, '_blank')}>Xem báo giá</button>}
+        {order.customer_id && !inCustomer && <button onClick={() => { location.hash = '#/khach/' + order.customer_id }}>Xem khách hàng</button>}
+      </p>
       <p>Ngày {date(order.order_date)} · Tổng <b>{money(order.total)}</b> · Đã thu {money(order.paid)} · Còn nợ <b>{money(order.debt)}</b></p>
       {order.note && <p className="muted">Ghi chú: {order.note}</p>}
       {order.cancel_reason && <p className="error">Lý do huỷ: {order.cancel_reason}</p>}
