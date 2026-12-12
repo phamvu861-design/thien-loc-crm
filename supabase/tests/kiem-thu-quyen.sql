@@ -44,7 +44,7 @@ begin
   if (select debt from public.order_summary where id = (r->>'id')::uuid) <> 150000 then
     raise exception 'LỖI KIỂM THỬ: công nợ sai';
   end if;
-  if public.stock_qty('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001') <> 3 then
+  if coalesce((select qty from public.stock_levels where product_id = '20000000-0000-0000-0000-000000000001' and branch_id = '10000000-0000-0000-0000-000000000001'), 0) <> 3 then
     raise exception 'LỖI KIỂM THỬ: tồn kho sau bán sai';
   end if;
 

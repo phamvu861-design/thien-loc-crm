@@ -54,8 +54,8 @@ begin
     raise exception 'LỖI KIỂM THỬ: dòng đơn theo HĐ sai';
   end if;
   -- Trừ kho thiết bị, không trừ dòng tự nhập
-  if public.stock_qty('20000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-0000000000c1') <> 2
-     or public.stock_qty('20000000-0000-0000-0000-0000000000c2','10000000-0000-0000-0000-0000000000c1') <> 0 then
+  if coalesce((select qty from public.stock_levels where product_id = '20000000-0000-0000-0000-0000000000c1' and branch_id = '10000000-0000-0000-0000-0000000000c1'), 0) <> 2
+     or coalesce((select qty from public.stock_levels where product_id = '20000000-0000-0000-0000-0000000000c2' and branch_id = '10000000-0000-0000-0000-0000000000c1'), 0) <> 0 then
     raise exception 'LỖI KIỂM THỬ: trừ kho theo HĐ sai';
   end if;
   -- Bảo hành = dài nhất (24 tháng); chưa nghiệm thu → chưa có lịch
@@ -83,7 +83,7 @@ begin
   begin perform public.contract_create(jsonb_build_object('quote_id', q3->>'id'));
   exception when others then ok := true; end;
   if not ok then raise exception 'LỖI KIỂM THỬ: ký HĐ vượt tồn không bị chặn'; end if;
-  if public.stock_qty('20000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-0000000000c1') <> 2 then
+  if coalesce((select qty from public.stock_levels where product_id = '20000000-0000-0000-0000-0000000000c1' and branch_id = '10000000-0000-0000-0000-0000000000c1'), 0) <> 2 then
     raise exception 'LỖI KIỂM THỬ: HĐ lỗi vẫn trừ kho';
   end if;
   -- Đổi trạng thái báo giá đã lập HĐ bị chặn
