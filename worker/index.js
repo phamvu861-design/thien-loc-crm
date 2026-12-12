@@ -42,7 +42,11 @@ async function requireUser(request, env, roles) {
   const { admin, asUser } = clients(env, token)
   const { data, error } = await admin.auth.getUser(token)
   if (error || !data?.user) return { error: fail('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.', 401) }
-  const { data: profile } = await admin.from('profiles').select('id, role, active').eq('id', data.user.id).single()
+  const { data: profile, error: e1 } = await admin.from('profiles').select('id, role, active').eq('id', data.user.id).maybeSingle()
+  if (e1) {
+    console.error('Đọc profiles bằng khoá bí mật lỗi:', e1)
+    return { error: fail('Máy chủ không đọc được hồ sơ người dùng (' + e1.message + '). Báo quản trị kiểm tra quyền service_role.', 500) }
+  }
   if (!profile?.active || (roles && !roles.includes(profile.role))) {
     return { error: fail('Bạn không có quyền thực hiện thao tác này.', 403) }
   }
