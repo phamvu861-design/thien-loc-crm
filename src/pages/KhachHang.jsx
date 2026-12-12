@@ -30,13 +30,14 @@ export default function KhachHang() {
             {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        {canEdit && <button className="primary" onClick={() => setEdit({ branch_id: me.branches[0]?.id || '' })}>+ Thêm khách</button>}
+        {canEdit && <button className="primary" onClick={() => setEdit({ kind: 'individual', branch_id: me.branches[0]?.id || '' })}>+ Thêm khách</button>}
       </div>
       <Status loading={list.loading} error={list.error} />
       {list.data && (
         <Table rows={rows} onRowClick={(r) => go('khach/' + r.id)} columns={[
           { key: 'code', label: 'Mã' },
           { key: 'name', label: 'Tên' },
+          { key: 'kind', label: 'Loại', render: (r) => <KindTag kind={r.kind} /> },
           { key: 'phone', label: 'SĐT' },
           { key: 'stage', label: 'Giai đoạn', render: (r) => <StageTag stage={r.stage} /> },
           { key: 'address', label: 'Địa chỉ' },
@@ -51,21 +52,46 @@ export default function KhachHang() {
   )
 }
 
+export const KIND_LABEL = { individual: 'Cá nhân', company: 'Công ty' }
+export const KindTag = ({ kind }) => <span className={'tag' + (kind === 'company' ? '' : ' stage-new')}>{KIND_LABEL[kind] || 'Cá nhân'}</span>
+
+const KHACH_TRUONG = ['id', 'code', 'kind', 'name', 'phone', 'address', 'branch_id', 'note', 'email',
+  'id_number', 'tax_code', 'representative', 'rep_title', 'contact_name', 'contact_phone']
+
 export function SuaKhach({ value, branches, onClose, onSaved }) {
-  const [f, setF] = useState(value)
+  const [f, setF] = useState({ kind: 'individual', ...value })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const cty = f.kind === 'company'
+  async function save() {
+    const p = Object.fromEntries(KHACH_TRUONG.map((k) => [k, f[k] ?? null]))
+    p.branch_id = f.branch_id || null
+    onSaved(await rpc('customer_save', { p }))
+  }
   return (
     <Modal title={f.id ? 'Sửa khách hàng' : 'Thêm khách hàng'} onClose={onClose}
-      footer={<ActionButton onClick={async () => {
-        const id = await rpc('customer_save', { p: { id: f.id, code: f.code, name: f.name, phone: f.phone, address: f.address, branch_id: f.branch_id || null, note: f.note } })
-        onSaved(id)
-      }}>Lưu</ActionButton>}>
+      footer={<ActionButton onClick={save}>Lưu</ActionButton>}>
       <div className="form-grid">
+        <Field label="Loại khách hàng" wide>
+          <div className="seg">
+            {Object.entries(KIND_LABEL).map(([k, l]) => (
+              <button key={k} type="button" className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>
+            ))}
+          </div>
+        </Field>
         <Field label="Mã (bỏ trống để tự sinh)"><input value={f.code || ''} onChange={set('code')} disabled={!!f.id} /></Field>
-        <Field label="Tên khách *"><input value={f.name || ''} onChange={set('name')} /></Field>
-        <Field label="Số điện thoại"><input value={f.phone || ''} onChange={set('phone')} /></Field>
+        <Field label={cty ? 'Tên công ty *' : 'Họ tên khách *'}><input value={f.name || ''} onChange={set('name')} /></Field>
+        {cty && <Field label="Mã số thuế"><input value={f.tax_code || ''} onChange={set('tax_code')} placeholder="10 số, VD 0316756917" /></Field>}
+        {!cty && <Field label="Số CCCD"><input value={f.id_number || ''} onChange={set('id_number')} /></Field>}
+        <Field label={cty ? 'Điện thoại công ty' : 'Số điện thoại'}><input value={f.phone || ''} onChange={set('phone')} /></Field>
+        <Field label="Email"><input type="email" value={f.email || ''} onChange={set('email')} /></Field>
+        {cty && <>
+          <Field label="Người đại diện"><input value={f.representative || ''} onChange={set('representative')} /></Field>
+          <Field label="Chức vụ"><input value={f.rep_title || ''} onChange={set('rep_title')} placeholder="VD: Giám đốc" /></Field>
+          <Field label="Người liên hệ"><input value={f.contact_name || ''} onChange={set('contact_name')} /></Field>
+          <Field label="SĐT người liên hệ"><input value={f.contact_phone || ''} onChange={set('contact_phone')} /></Field>
+        </>}
         <BranchSelect branches={branches} value={f.branch_id} onChange={(v) => setF({ ...f, branch_id: v })} allLabel="Dùng chung" />
-        <Field label="Địa chỉ" wide><input value={f.address || ''} onChange={set('address')} /></Field>
+        <Field label={cty ? 'Địa chỉ trụ sở' : 'Địa chỉ'} wide><input value={f.address || ''} onChange={set('address')} /></Field>
         <Field label="Ghi chú" wide><input value={f.note || ''} onChange={set('note')} /></Field>
       </div>
     </Modal>

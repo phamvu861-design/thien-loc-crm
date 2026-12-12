@@ -12,6 +12,7 @@ import NhanSu from './pages/NhanSu'
 import ChiNhanh from './pages/ChiNhanh'
 import KhachHangChiTiet from './pages/KhachHangChiTiet'
 import BaoGiaIn from './pages/BaoGiaIn'
+import DonHangIn from './pages/DonHangIn'
 import LichBaoTri from './pages/LichBaoTri'
 
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
@@ -105,6 +106,7 @@ export default function App() {
   const [base, param] = path.split('/')
   // Trang in báo giá: không có menu, để in / lưu PDF cho gọn
   if (base === 'bao-gia' && param) return <MeContext.Provider value={me}><BaoGiaIn id={param} /></MeContext.Provider>
+  if (base === 'don-hang-in' && param) return <MeContext.Provider value={me}><DonHangIn id={param} /></MeContext.Provider>
 
   const visible = PAGES.filter((p) => !p.roles || p.roles.includes(me.role))
   const page = visible.find((p) => p.path === base) || visible.find((p) => !p.hidden)

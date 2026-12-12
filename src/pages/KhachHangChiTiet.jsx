@@ -3,7 +3,7 @@ import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, num, date, STAGE_LABEL, QUOTE_STATUS_LABEL } from '../lib/format'
 import { useLoad, Status, Table, Field, ActionButton } from '../components/ui'
-import { SuaKhach, StageTag } from './KhachHang'
+import { SuaKhach, StageTag, KindTag } from './KhachHang'
 import BaoGiaForm from './BaoGiaForm'
 import HopDong from './HopDong'
 
@@ -25,7 +25,13 @@ export default function KhachHangChiTiet({ param: id }) {
       <h1>{c.name} <StageTag stage={c.stage} /></h1>
       <div className="card info-grid">
         <div><span className="muted">Mã</span><b>{c.code}</b></div>
+        <div><span className="muted">Loại</span><b><KindTag kind={c.kind} /></b></div>
+        {c.tax_code && <div><span className="muted">Mã số thuế</span><b>{c.tax_code}</b></div>}
         <div><span className="muted">SĐT</span><b>{c.phone || '—'}</b></div>
+        {c.email && <div><span className="muted">Email</span><b>{c.email}</b></div>}
+        {c.id_number && <div><span className="muted">CCCD</span><b>{c.id_number}</b></div>}
+        {c.representative && <div><span className="muted">Người đại diện</span><b>{c.representative}{c.rep_title && ' – ' + c.rep_title}</b></div>}
+        {(c.contact_name || c.contact_phone) && <div><span className="muted">Người liên hệ</span><b>{[c.contact_name, c.contact_phone].filter(Boolean).join(' · ')}</b></div>}
         <div><span className="muted">Địa chỉ</span><b>{c.address || '—'}</b></div>
         {c.note && <div><span className="muted">Ghi chú</span><b>{c.note}</b></div>}
         {me.role !== 'installer' && <div><button onClick={() => setEdit(true)}>Sửa thông tin</button></div>}

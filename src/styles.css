@@ -149,3 +149,27 @@ h1 .tag { vertical-align: middle; font-size: 13px; margin-left: 8px; }
 .card.remind { border-left: 4px solid var(--warn); }
 td select { width: auto; min-width: 150px; }
 button.link { color: var(--primary); padding-left: 0; margin-top: 6px; }
+
+/* ===== v0.5: thông tin sản phẩm, khách công ty, in đơn hàng ===== */
+.product-info { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.product-info img, .product-info .no-img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fafafa; }
+.product-info .no-img { display: grid; place-items: center; }
+table.kv td { white-space: normal; padding: 5px 8px; }
+table.kv td:first-child { color: var(--muted); width: 110px; }
+.pre { white-space: pre-wrap; font-size: 14px; }
+.img-pick { display: flex; gap: 12px; align-items: center; }
+.img-pick img { width: 72px; height: 72px; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; }
+.spec { display: block; font-size: 12px; color: var(--muted); }
+input.spec-input { font-size: 12px; padding: 4px 8px; margin-top: 4px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 7px 16px; }
+.seg button.on { background: var(--primary); color: #fff; }
+@media (max-width: 800px) { .product-info { grid-template-columns: 1fr; } }
+.doc-table .spec { color: #333; font-style: italic; }
+.doc-sign.three { grid-template-columns: 1fr 1fr 1fr; }
+.doc-pay td { border: 0; padding: 2px 12px 2px 0; white-space: normal; }
+.doc-table td.right, .doc-table th.right { white-space: nowrap; }
+.doc-pay { width: auto; margin-bottom: 6px; }
+.a4 h4.doc-h { margin: 10px 0 4px; }
+.doc-sign { break-inside: avoid; }
+.doc-sign.three .sign-name { margin-top: 56px; }

@@ -55,6 +55,7 @@ export function ChiTietDon({ order, onClose, onChanged }) {
 
   return (
     <Modal title={`Đơn ${order.code}`} onClose={onClose}>
+      <p><button onClick={() => window.open('#/don-hang-in/' + order.id, '_blank')}>In / PDF đơn hàng</button></p>
       <p>Ngày {date(order.order_date)} · Tổng <b>{money(order.total)}</b> · Đã thu {money(order.paid)} · Còn nợ <b>{money(order.debt)}</b></p>
       {order.note && <p className="muted">Ghi chú: {order.note}</p>}
       {order.cancel_reason && <p className="error">Lý do huỷ: {order.cancel_reason}</p>}

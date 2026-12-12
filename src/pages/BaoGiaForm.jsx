@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { rpc, select } from '../lib/api'
 import { money, today, addDays } from '../lib/format'
 import { useLoad, Field, Modal, ActionButton } from '../components/ui'
+import { specLine } from './SanPham'
 
 // Form lập / sửa báo giá. Đơn giá nhập vào ĐÃ GỒM VAT.
 export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
@@ -13,9 +14,9 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
   })
   const [items, setItems] = useState((value.items || []).map((i) => ({
     product_id: i.product_id || '', description: i.description, unit: i.unit,
-    qty: Number(i.qty), price: Number(i.price), warranty_months: i.warranty_months || 0,
+    qty: Number(i.qty), price: Number(i.price), warranty_months: i.warranty_months || 0, spec_line: i.spec_line || '',
   })))
-  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months', (x) => x.eq('active', true).order('name')), [])
+  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months, brand, model, origin, specs', (x) => x.eq('active', true).order('name')), [])
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const upd = (i, patch) => setItems(items.map((it, k) => (k === i ? { ...it, ...patch } : it)))
@@ -27,9 +28,9 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
   function addProduct(pid) {
     const p = products.data?.find((x) => x.id === pid)
     if (!p) return
-    setItems([...items, { product_id: p.id, description: p.name, unit: p.unit, qty: 1, price: Number(p.price), warranty_months: p.warranty_months || 0 }])
+    setItems([...items, { product_id: p.id, description: p.name, unit: p.unit, qty: 1, price: Number(p.price), warranty_months: p.warranty_months || 0, spec_line: specLine(p) }])
   }
-  const addFree = () => setItems([...items, { product_id: '', description: 'Công lắp đặt', unit: 'gói', qty: 1, price: 0, warranty_months: 0 }])
+  const addFree = () => setItems([...items, { product_id: '', description: 'Công lắp đặt', unit: 'gói', qty: 1, price: 0, warranty_months: 0, spec_line: '' }])
 
   const subtotal = items.reduce((s, it) => s + Math.round(Number(it.qty || 0) * Number(it.price || 0)), 0)
   const total = subtotal - Number(f.discount || 0)
@@ -44,6 +45,7 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
         items: items.map((i) => ({
           product_id: i.product_id || null, description: i.description, unit: i.unit,
           qty: Number(i.qty), price: Number(i.price), warranty_months: Number(i.warranty_months || 0),
+          spec_line: (i.spec_line || '').trim(),
         })),
       },
     })
@@ -68,7 +70,11 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
             {items.map((it, i) => (
               <tr key={i}>
                 <td>{i + 1}</td>
-                <td data-label="Hạng mục"><input value={it.description} onChange={(e) => upd(i, { description: e.target.value })} /></td>
+                <td data-label="Hạng mục">
+                  <input value={it.description} onChange={(e) => upd(i, { description: e.target.value })} />
+                  <input className="spec-input" placeholder="Thông tin sản phẩm (hãng, model, thông số…)" value={it.spec_line}
+                    onChange={(e) => upd(i, { spec_line: e.target.value })} />
+                </td>
                 <td data-label="ĐVT"><input className="unit" value={it.unit} onChange={(e) => upd(i, { unit: e.target.value })} /></td>
                 <td data-label="SL" className="right"><input className="num" type="number" min="0" step="any" value={it.qty} onChange={(e) => upd(i, { qty: e.target.value })} /></td>
                 <td data-label="Đơn giá" className="right"><input className="num" type="number" min="0" value={it.price} onChange={(e) => upd(i, { price: e.target.value })} /></td>

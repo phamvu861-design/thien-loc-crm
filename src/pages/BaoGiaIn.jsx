@@ -1,25 +1,19 @@
-import { useEffect } from 'react'
 import { select } from '../lib/api'
 import { money, num, date, docSoTien, warranty } from '../lib/format'
-import { CONG_TY } from '../lib/congTy'
+import { KHACH_COT, useDocTitle, PrintToolbar, DocHead, KhachRows } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
 
 // Trang in báo giá khổ A4. Bấm "In / Lưu PDF" rồi chọn "Lưu dưới dạng PDF" trong hộp thoại in.
 export default function BaoGiaIn({ id }) {
   const q = useLoad(async () => {
-    const quote = await select('quotes', '*, customers(name, phone, address), profiles(full_name)', (x) => x.eq('id', id).maybeSingle())
+    const quote = await select('quotes', '*, customers(' + KHACH_COT + '), profiles(full_name)', (x) => x.eq('id', id).maybeSingle())
     if (!quote) throw new Error('Không tìm thấy báo giá hoặc bạn không có quyền xem.')
     const items = await select('quote_items', '*', (x) => x.eq('quote_id', id).order('sort'))
     return { ...quote, items }
   }, [id])
   const d = q.data
 
-  useEffect(() => {
-    if (!d) return
-    const old = document.title
-    document.title = `Bao-gia-${d.code}` // tên file gợi ý khi lưu PDF
-    return () => { document.title = old }
-  }, [d])
+  useDocTitle(d && `Bao-gia-${d.code}`)
 
   if (!d) return <div className="center"><Status loading={q.loading} error={q.error} /></div>
   const c = d.customers || {}
@@ -27,30 +21,16 @@ export default function BaoGiaIn({ id }) {
 
   return (
     <div className="print-page">
-      <div className="print-toolbar no-print">
-        <button className="primary" onClick={() => window.print()}>In / Lưu PDF</button>
-        <span className="muted small">Trong hộp thoại in, chọn máy in "Lưu dưới dạng PDF" (Save as PDF).</span>
-      </div>
+      <PrintToolbar />
 
       <div className="a4">
-        <header className="doc-head">
-          <img src={CONG_TY.logo} alt="Thiên Lộc" />
-          <div>
-            <b>{CONG_TY.ten}</b>
-            <div>Mã số thuế: {CONG_TY.mst}</div>
-            <div>Địa chỉ: {CONG_TY.diaChi}</div>
-            {CONG_TY.dienThoai && <div>Điện thoại: {CONG_TY.dienThoai}{CONG_TY.email && ' · Email: ' + CONG_TY.email}</div>}
-            <div>Tài khoản: {CONG_TY.taiKhoan}</div>
-          </div>
-        </header>
+        <DocHead />
 
         <h2 className="doc-title">BẢNG BÁO GIÁ</h2>
         <p className="doc-sub">Số: {d.code} · Ngày {date(d.quote_date)}</p>
 
         <table className="doc-info"><tbody>
-          <tr><td>Kính gửi:</td><td><b>{c.name}</b></td></tr>
-          {c.phone && <tr><td>Điện thoại:</td><td>{c.phone}</td></tr>}
-          {c.address && <tr><td>Địa chỉ:</td><td>{c.address}</td></tr>}
+          <KhachRows c={c} />
           {d.title && <tr><td>Phương án:</td><td>{d.title}</td></tr>}
           {d.capacity_kwp && <tr><td>Công suất hệ thống:</td><td>{num(d.capacity_kwp)} kWp</td></tr>}
         </tbody></table>
@@ -64,7 +44,7 @@ export default function BaoGiaIn({ id }) {
           <tbody>
             {d.items.map((it, i) => (
               <tr key={it.id}>
-                <td className="c">{i + 1}</td><td>{it.description}</td><td className="c">{it.unit}</td>
+                <td className="c">{i + 1}</td><td>{it.description}{it.spec_line && <span className="spec">{it.spec_line}</span>}</td><td className="c">{it.unit}</td>
                 <td className="right">{num(it.qty)}</td><td className="right">{money(it.price)}</td>
                 <td className="right">{money(it.amount)}</td>{showWarranty && <td className="c">{warranty(it.warranty_months)}</td>}
               </tr>
