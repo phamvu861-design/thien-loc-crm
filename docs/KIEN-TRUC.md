@@ -103,6 +103,9 @@ Mối nối **Báo giá → Hợp đồng → Đơn hàng** nằm ở `contracts
 
 Hàm nội bộ (không cấp cho trình duyệt): `require_role`, `require_branch`, `log_audit`,
 `next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`, `set_customer_stage_internal`, `regen_maintenance`, `product_spec_line`.
+Từ 0.5.3 (migration 20261218000001) đã thu hồi EXECUTE của cả `authenticated` trên các hàm này. Hàm mới phải tự
+`revoke execute ... from public, anon` (+ `authenticated` nếu là hàm nội bộ): quyền mặc định theo schema không chặn được
+quyền PUBLIC sẵn có. `supabase/tests/kiem-thu-ham-noi-bo.sql` giữ danh sách RPC được mở cho `authenticated`.
 
 ## 5. API máy chủ (`worker/index.js`)
 
