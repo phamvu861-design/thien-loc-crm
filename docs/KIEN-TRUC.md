@@ -279,3 +279,11 @@ Giao diện: nút "Bảng tính hiệu quả" ở từng báo giá (`src/pages/B
 Hoa hồng tự theo (% × giá trị HĐ, view `commission_status`). Kiểm tra quyền: 53 hàm.
 Giao diện: `KhachHangChiTiet.jsx` nút "Điều chỉnh" (admin, báo giá đã chốt) mở `BaoGiaForm` chế độ `revise`, hộp kết quả, "Bản cũ (n)";
 in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
+
+## v1.9.1 · Sửa lưu cài đặt + giờ nắng đỉnh theo báo giá
+- `solar_settings_save`, `finance_settings_save` thêm `where id` (bảng 1 dòng). Supabase bật **pg-safeupdate**: mọi câu
+  UPDATE / DELETE trong hàm phải có WHERE ở cấp ngoài cùng; `supabase/tests/kiem-thu-v191.sql` quét toàn bộ hàm để chặn lỗi này về sau.
+- `quotes.energy.psh`: giờ nắng đỉnh khu vực của báo giá (2 – 7 giờ/ngày), `quote_energy_save` kiểm tra.
+  Giao diện `gioNang(kh, cfg)` trong `BangTinhHieuQua.jsx`: sản lượng mặc định tính theo giờ nắng này; sản lượng theo bản vẽ 3D
+  nhân tỷ lệ giờ nắng báo giá / giờ nắng chung; ô "Sản lượng riêng" nhập tay vẫn ưu tiên nhất.
+

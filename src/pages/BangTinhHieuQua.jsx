@@ -7,7 +7,7 @@ import { tinhHieuQua, thietBiBaoGia, sanLuongRieng, so, LOAI_GIA, dsCapDienAp, c
 // Bảng tính hiệu quả đầu tư THEO BÁO GIÁ (v1.8): công suất + pin lưu trữ lấy từ báo giá,
 // số liệu khách lấy từ phiếu khảo sát gắn báo giá, sửa / nhập riêng lưu ở quotes.energy.
 
-const KEYS = ['monthly_kwh', 'customer_type', 'voltage_key', 'peak_pct', 'offpeak_pct', 'self_use_pct', 'specific_yield', 'export_price']
+const KEYS = ['monthly_kwh', 'customer_type', 'voltage_key', 'peak_pct', 'offpeak_pct', 'self_use_pct', 'specific_yield', 'export_price', 'psh']
 
 export async function taiBangTinh(quote, items) {
   const [its, sv, cfg] = await Promise.all([
@@ -28,10 +28,15 @@ export function soLieuKhach(energy, sv) {
   return kh
 }
 
+// Giờ nắng đỉnh dùng cho báo giá: nhập riêng theo khu vực (v1.9.1), bỏ trống = Thông số chung
+export const gioNang = (kh, cfg) => so(kh.psh) || Number(cfg.psh)
+
 export function sanLuongDung(kh, sv, cfg) {
   if (so(kh.specific_yield)) return { y: so(kh.specific_yield), nguon: 'nhập tay' }
-  if (sv?.specific_yield) return { y: Number(sv.specific_yield), nguon: 'theo hướng, độ nghiêng mái ở bản vẽ ' + sv.code }
-  return { y: Math.round(sanLuongRieng(10, 180, cfg) * 10) / 10, nguon: 'mặc định: mái nghiêng 10° hướng Nam' }
+  const psh = gioNang(kh, cfg)
+  // Bản vẽ 3D tính theo giờ nắng chung → đổi tỷ lệ theo giờ nắng khu vực của báo giá
+  if (sv?.specific_yield) return { y: Math.round(Number(sv.specific_yield) * psh / Number(cfg.psh) * 10) / 10, nguon: 'theo hướng, độ nghiêng mái ở bản vẽ ' + sv.code }
+  return { y: Math.round(sanLuongRieng(10, 180, { ...cfg, psh }) * 10) / 10, nguon: 'mặc định: mái nghiêng 10° hướng Nam' }
 }
 
 export function tinhTheoBaoGia({ quote, tb, sv, cfg, kh }) {
@@ -90,7 +95,7 @@ export function GhiChuTinh({ kh, cfg, r, pinKwh }) {
   const t = tyLeKhungGio(kh, cfg)
   return (
     <ul className="doc-terms small">
-      <li>Sản lượng ước tính: {num(r.sl.y)} kWh/kWp/tháng ({r.sl.nguon}); giờ nắng TB {num(cfg.psh)} kWh/m²/ngày, hiệu suất hệ {num(cfg.pr * 100)}%.
+      <li>Sản lượng ước tính: {num(r.sl.y)} kWh/kWp/tháng ({r.sl.nguon}); giờ nắng đỉnh {num(gioNang(kh, cfg))} giờ/ngày{so(kh.psh) ? ' (theo khu vực lắp đặt)' : ''}, hiệu suất hệ {num(cfg.pr * 100)}%.
         Thực tế thay đổi theo thời tiết từng tháng, bóng che và cách dùng điện.</li>
       {r.coTieuThu && (kh.customer_type === 'household' || !kh.customer_type
         ? <li>Giá điện sinh hoạt bậc thang ({cfg.household_tiers.map((b) => num(b.price)).join(' / ')} đ/kWh), VAT {num(cfg.elec_vat)}%.</li>
@@ -143,8 +148,11 @@ export default function BangTinhModal({ quote, canEdit, onClose, onSaved }) {
             <Field label="Khách dùng giờ thấp điểm (%)"><input inputMode="decimal" disabled={!canEdit} value={kh.offpeak_pct ?? ''} placeholder={num(d.data.cfg.use_offpeak_pct)} onChange={set('offpeak_pct')} /></Field>
           </>}
           <Field label="Giá bán điện dư (đ/kWh)"><input inputMode="decimal" disabled={!canEdit} value={kh.export_price ?? ''} placeholder="0 = chống phát ngược" onChange={set('export_price')} /></Field>
+          <Field label="Giờ nắng đỉnh khu vực (giờ/ngày)"><input inputMode="decimal" disabled={!canEdit || !!so(kh.specific_yield)} value={kh.psh ?? ''}
+            placeholder={num(d.data.cfg.psh) + ' (mặc định)'} onChange={set('psh')} /></Field>
           <Field label="Sản lượng riêng (kWh/kWp/tháng)"><input inputMode="decimal" disabled={!canEdit} value={kh.specific_yield ?? ''} placeholder={num(r.sl.y)} onChange={set('specific_yield')} /></Field>
         </div>
+        {so(kh.specific_yield) && <p className="muted small">Đang dùng sản lượng riêng nhập tay nên ô giờ nắng đỉnh không áp dụng. Xoá ô sản lượng riêng để tính theo giờ nắng.</p>}
         {!r.coTieuThu && <p className="muted">Nhập điện tiêu thụ (kWh/tháng) để tính tiền tiết kiệm.</p>}
         <BangKetQua r={r} pinKwh={d.data.tb.pinKwh} cfg={d.data.cfg} />
         <HoanVon r={r} tong={quote.total} />
