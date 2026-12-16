@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { money, num, warranty } from '../lib/format'
+import { timVaXep } from '../lib/timKiem'
+import { productImageUrl } from '../lib/sanPham'
+import ChonSanPham from '../components/ChonSanPham'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 
 export default function SanPham() {
@@ -19,6 +22,14 @@ export default function SanPham() {
     [branch],
   )
   const qty = (id) => Number(stock.data?.find((s) => s.product_id === id)?.qty || 0)
+  const [q, setQ] = useState('')
+  const [hang, setHang] = useState('')
+  const [trangThai, setTrangThai] = useState('')
+  const dsHang = useMemo(() => [...new Set((products.data || []).map((p) => p.brand).filter(Boolean))].sort(), [products.data])
+  const rows = useMemo(() => {
+    return timVaXep(q, products.data, ['sku', 'name', 'brand', 'model']).filter((p) => (!hang || p.brand === hang)
+      && (!trangThai || (trangThai === 'on' ? p.active : !p.active)))
+  }, [products.data, q, hang, trangThai])
 
   return (
     <section>
@@ -28,9 +39,30 @@ export default function SanPham() {
         {canEdit && <button className="primary" onClick={() => setEdit({ unit: 'cái', price: 0, cost: 0, warranty_months: 0 })}>+ Thêm sản phẩm</button>}
         {canStock && <button onClick={() => setStockForm(true)}>Nhập / xuất kho</button>}
       </div>
+      <div className="filters">
+        <Field label="Tìm sản phẩm">
+          <input type="search" className="search-wide" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder="Tên hoặc cụm từ, không cần dấu: solis 10k 3 pha, pin 16kwh, SUN2000…" />
+        </Field>
+        <Field label="Hãng">
+          <select value={hang} onChange={(e) => setHang(e.target.value)}>
+            <option value="">Tất cả</option>
+            {dsHang.map((h) => <option key={h} value={h}>{h}</option>)}
+          </select>
+        </Field>
+        <Field label="Tình trạng">
+          <select value={trangThai} onChange={(e) => setTrangThai(e.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="on">Đang bán</option>
+            <option value="off">Ngừng bán</option>
+          </select>
+        </Field>
+        {(q || hang || trangThai) && <button className="ghost" onClick={() => { setQ(''); setHang(''); setTrangThai('') }}>Xoá lọc</button>}
+      </div>
+      {products.data && <p className="muted small">Hiện {rows.length} / {products.data.length} sản phẩm</p>}
       <Status loading={products.loading} error={products.error} />
       {products.data && (
-        <Table rows={products.data} onRowClick={setInfo} columns={[
+        <Table rows={rows} onRowClick={setInfo} empty="Không có sản phẩm nào khớp. Thử bớt từ hoặc gõ không dấu." columns={[
           { key: 'sku', label: 'Mã' },
           { key: 'name', label: 'Tên hàng', render: (r) => <>{r.name} {!r.active && <span className="tag red">Ngừng bán</span>}</> },
           { key: 'brand', label: 'Hãng / Model', render: (r) => [r.brand, r.model].filter(Boolean).join(' · ') },
@@ -49,7 +81,7 @@ export default function SanPham() {
   )
 }
 
-export const productImageUrl = (path) => (path ? supabase.storage.from('san-pham').getPublicUrl(path).data.publicUrl : null)
+export { productImageUrl }
 
 // Dòng thông tin ngắn (giống hàm product_spec_line trong database) để hiện trên form báo giá
 export const specLine = (p) => [
@@ -72,6 +104,8 @@ function ThongTinSanPham({ p, stock, canEdit, onClose, onEdit }) {
           <tr><td>Giá bán</td><td><b>{money(p.price)}</b></td></tr>
           <tr><td>Bảo hành</td><td>{warranty(p.warranty_months) || '—'}</td></tr>
           <tr><td>Tồn kho</td><td>{num(stock)}</td></tr>
+          <tr><td>Datasheet</td><td>{p.datasheet_url
+            ? <a href={p.datasheet_url} target="_blank" rel="noopener noreferrer">Mở datasheet ↗</a> : '—'}</td></tr>
         </tbody></table>
       </div>
       {p.specs && <><h4>Thông số kỹ thuật</h4><div className="pre">{p.specs}</div></>}
@@ -116,6 +150,9 @@ function SuaSanPham({ value, onClose, onSaved }) {
           <textarea rows="4" value={f.specs || ''} onChange={set('specs')} placeholder={'Công suất 550W\nHiệu suất 21,3%\nKích thước 2278 × 1134 × 35 mm'} />
         </Field>
         <Field label="Mô tả" wide><textarea rows="2" value={f.description || ''} onChange={set('description')} /></Field>
+        <Field label="Link datasheet" wide>
+          <input type="url" value={f.datasheet_url || ''} onChange={set('datasheet_url')} placeholder="https://..." />
+        </Field>
         <Field label="Ảnh sản phẩm (tối đa 5 MB)" wide>
           <div className="img-pick">
             {preview && <img src={preview} alt="" />}
@@ -153,11 +190,8 @@ function PhieuKho({ branches, products, onClose, onSaved }) {
       </div>
       {lines.map((l, i) => (
         <div className="inline-form" key={i}>
-          <Field label="Sản phẩm">
-            <select value={l.product_id} onChange={(e) => upd(i, { product_id: e.target.value })}>
-              <option value="">— Chọn —</option>
-              {products.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>)}
-            </select>
+          <Field label="Sản phẩm (gõ để tìm)">
+            <ChonSanPham products={products.filter((p) => p.active)} value={l.product_id} onPick={(p) => upd(i, { product_id: p.id })} />
           </Field>
           <Field label="Số lượng"><input type="number" min="1" value={l.qty} onChange={(e) => upd(i, { qty: e.target.value })} /></Field>
         </div>

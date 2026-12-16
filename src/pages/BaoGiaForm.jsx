@@ -3,20 +3,25 @@ import { rpc, select } from '../lib/api'
 import { money, today, addDays } from '../lib/format'
 import { useLoad, Field, Modal, ActionButton } from '../components/ui'
 import { specLine } from './SanPham'
+import ChonSanPham from '../components/ChonSanPham'
 
 // Form lập / sửa báo giá. Đơn giá nhập vào ĐÃ GỒM VAT.
-export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
+// revise = Quản trị điều chỉnh báo giá đã chốt / đã ký HĐ (v1.9): bắt buộc lý do, giữ id dòng cũ, gọi quote_admin_revise.
+export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }) {
   const qd = value.quote_date || today()
   const [f, setF] = useState({
     id: value.id, title: value.title || '', capacity_kwp: value.capacity_kwp ?? '',
     quote_date: qd, valid_until: value.valid_until || addDays(qd, 15),
     discount: value.discount ?? 0, note: value.note || '',
   })
+  const [reason, setReason] = useState('')
   const [items, setItems] = useState((value.items || []).map((i) => ({
-    product_id: i.product_id || '', description: i.description, unit: i.unit,
+    id: revise ? i.id : undefined, product_id: i.product_id || '', description: i.description, unit: i.unit,
     qty: Number(i.qty), price: Number(i.price), warranty_months: i.warranty_months || 0, spec_line: i.spec_line || '',
   })))
-  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months, brand, model, origin, specs', (x) => x.eq('active', true).order('name')), [])
+  const [survey, setSurvey] = useState(value.survey_id || '')
+  const surveys = useLoad(() => select('surveys', 'id, code, survey_date, kwp, panel_count', (x) => x.eq('customer_id', customer.id).order('survey_date', { ascending: false })), [customer.id])
+  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months, brand, model, origin, specs, image_path', (x) => x.eq('active', true).order('name')), [])
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const upd = (i, patch) => setItems(items.map((it, k) => (k === i ? { ...it, ...patch } : it)))
@@ -37,7 +42,24 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
 
   async function save() {
     if (!items.length) throw new Error('Báo giá chưa có dòng nào.')
-    await rpc('quote_save', {
+    if (revise) {
+      if (!reason.trim()) throw new Error('Hãy ghi lý do điều chỉnh.')
+      const r = await rpc('quote_admin_revise', {
+        p: {
+          id: f.id, reason: reason.trim(), title: f.title, note: f.note,
+          capacity_kwp: f.capacity_kwp === '' ? null : Number(f.capacity_kwp),
+          discount: Number(f.discount || 0),
+          items: items.map((i) => ({
+            id: i.id || null, product_id: i.product_id || null, description: i.description, unit: i.unit,
+            qty: Number(i.qty), price: Number(i.price), warranty_months: Number(i.warranty_months || 0),
+            spec_line: (i.spec_line || '').trim(),
+          })),
+        },
+      })
+      onSaved(r)
+      return
+    }
+    const r = await rpc('quote_save', {
       p: {
         ...f, customer_id: customer.id,
         capacity_kwp: f.capacity_kwp === '' ? null : Number(f.capacity_kwp),
@@ -49,17 +71,33 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
         })),
       },
     })
+    // Gắn phiếu khảo sát (bản in báo giá thêm trang bản vẽ 3D + hiệu quả đầu tư)
+    const qid = f.id || r?.id
+    if (qid && survey !== (value.survey_id || '')) await rpc('quote_set_survey', { p_quote: qid, p_survey: survey || null })
     onSaved()
   }
 
   return (
-    <Modal title={(f.id ? 'Sửa báo giá ' + value.code : 'Tạo báo giá') + ' · ' + customer.name} onClose={onClose} wide
-      footer={<ActionButton onClick={save}>Lưu báo giá</ActionButton>}>
+    <Modal title={(revise ? 'Điều chỉnh báo giá đã chốt ' + value.code : f.id ? 'Sửa báo giá ' + value.code : 'Tạo báo giá') + ' · ' + customer.name} onClose={onClose} wide
+      footer={<ActionButton onClick={save}>{revise ? 'Lưu điều chỉnh' : 'Lưu báo giá'}</ActionButton>}>
+      {revise && <div className="bg-dc-note">
+        <b>Điều chỉnh sau khi khách chọn / đã ký hợp đồng (chỉ Quản trị).</b> Bản hiện tại được lưu lại để xem / in sau.
+        Khi lưu: giá trị hợp đồng = tổng mới; nếu đã ký thì đơn hàng, công nợ tính lại, kho tự trả lại / trừ thêm phần chênh;
+        hoa hồng và nhân công tính lại theo giá trị / kWp mới (khoản đã chi giữ nguyên). Dòng đã giao hàng không xoá, không đổi thiết bị được.
+        <Field label="Lý do điều chỉnh (bắt buộc)" wide>
+          <textarea rows="2" placeholder="VD: Sai cấu hình biến tần, thiếu 2 tấm pin" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </div>}
       <div className="form-grid">
         <Field label="Phương án / tiêu đề"><input placeholder="VD: Hệ hòa lưới 5,5 kWp" value={f.title} onChange={set('title')} /></Field>
         <Field label="Công suất hệ (kWp)"><input type="number" step="0.01" min="0" value={f.capacity_kwp} onChange={set('capacity_kwp')} /></Field>
-        <Field label="Ngày báo giá"><input type="date" value={f.quote_date} onChange={(e) => setF({ ...f, quote_date: e.target.value, valid_until: addDays(e.target.value, 15) })} /></Field>
-        <Field label="Hiệu lực đến"><input type="date" value={f.valid_until} onChange={set('valid_until')} /></Field>
+        <Field label="Ngày báo giá"><input type="date" disabled={revise} value={f.quote_date} onChange={(e) => setF({ ...f, quote_date: e.target.value, valid_until: addDays(e.target.value, 15) })} /></Field>
+        <Field label="Hiệu lực đến"><input type="date" disabled={revise} value={f.valid_until} onChange={set('valid_until')} /></Field>
+        {!revise && surveys.data?.length > 0 && <Field label="Theo phiếu khảo sát (in bản vẽ 3D + hiệu quả)">
+          <select value={survey} onChange={(e) => setSurvey(e.target.value)}>
+            <option value="">Không gắn</option>
+            {surveys.data.map((s) => <option key={s.id} value={s.id}>{s.code}{s.panel_count > 0 ? ` · ${s.panel_count} tấm · ${String(s.kwp).replace('.', ',')} kWp` : ''}</option>)}
+          </select></Field>}
       </div>
 
       <h4>Hạng mục <span className="muted small">(đơn giá đã gồm VAT)</span></h4>
@@ -91,11 +129,8 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
         </table></div>
       )}
       <div className="inline-form">
-        <Field label="Thêm thiết bị từ danh mục">
-          <select value="" onChange={(e) => addProduct(e.target.value)}>
-            <option value="">— Chọn sản phẩm —</option>
-            {products.data?.map((p) => <option key={p.id} value={p.id}>{p.sku} · {p.name} · {money(p.price)}</option>)}
-          </select>
+        <Field label="Thêm thiết bị từ danh mục (gõ để tìm, Enter hoặc bấm để thêm)">
+          <ChonSanPham products={products.data} onPick={(p) => addProduct(p.id)} />
         </Field>
         <button onClick={addFree}>+ Dòng tự nhập (công lắp, vật tư phụ…)</button>
       </div>
@@ -107,6 +142,7 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved }) {
       <div className="totals">
         <div>Tiền hàng: <b>{money(subtotal)}</b></div>
         <div>Tổng cộng (gồm VAT): <b>{money(total)}</b></div>
+        {revise && total !== Number(value.total) && <div className="muted">Trước điều chỉnh: {money(value.total)} · chênh {total > Number(value.total) ? '+' : ''}{money(total - Number(value.total))}</div>}
       </div>
     </Modal>
   )

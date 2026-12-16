@@ -18,6 +18,7 @@ export default function DangNhap() {
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
+        <img src="/logo-thien-loc.png" alt="Thiên Lộc" className="login-logo" />
         <h2>Thiên Lộc CRM</h2>
         <p className="muted small">Đăng nhập để tiếp tục</p>
         <label className="field"><span>Email</span>

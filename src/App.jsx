@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { ROLE_LABEL } from './lib/format'
 import DangNhap from './pages/DangNhap'
+import DuyetBaoGia from './pages/DuyetBaoGia'
 import TongQuan from './pages/TongQuan'
 import DonHang from './pages/DonHang'
 import TaoDon from './pages/TaoDon'
@@ -12,17 +13,26 @@ import NhanSu from './pages/NhanSu'
 import ChiNhanh from './pages/ChiNhanh'
 import KhachHangChiTiet from './pages/KhachHangChiTiet'
 import BaoGiaIn from './pages/BaoGiaIn'
+import HopDongIn from './pages/HopDongIn'
+import HoSoIn from './pages/HoSoIn'
 import DonHangIn from './pages/DonHangIn'
 import LichBaoTri from './pages/LichBaoTri'
+import TaiChinh from './pages/TaiChinh'
+import { lazy, Suspense } from 'react'
+const ThietKe3D = lazy(() => import('./pages/ThietKe3D'))
+import BaoCaoTaiChinh from './pages/BaoCaoTaiChinh'
 
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
 // Ẩn menu chỉ để gọn giao diện; QUYỀN THẬT được kiểm tra trong database.
 const PAGES = [
   { path: 'tong-quan', label: 'Tổng quan', el: TongQuan, roles: ['admin', 'manager', 'accountant', 'sales'] },
-  { path: 'lich-bao-tri', label: 'Lịch bảo trì', el: LichBaoTri, badge: true },
+  { path: 'lich-bao-tri', label: 'Lịch bảo trì', el: LichBaoTri, badge: 'bao-tri' },
+  { path: 'duyet-bao-gia', label: 'Duyệt BG / HĐ', el: DuyetBaoGia, roles: ['admin', 'manager', 'sales'], badge: 'duyet' },
   { path: 'tao-don', label: 'Tạo đơn', el: TaoDon, roles: ['admin', 'manager', 'sales'] },
   { path: 'don-hang', label: 'Đơn hàng', el: DonHang },
   { path: 'cong-no', label: 'Công nợ', el: CongNo, roles: ['admin', 'manager', 'accountant', 'sales'] },
+  { path: 'thu-chi', label: 'Thu – chi', el: TaiChinh, roles: ['admin', 'accountant'] },
+  { path: 'bao-cao-tc', label: 'Báo cáo tài chính', el: BaoCaoTaiChinh, roles: ['admin'] },
   { path: 'khach-hang', label: 'Khách hàng', el: KhachHang },
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
@@ -53,6 +63,7 @@ export default function App() {
   const [meError, setMeError] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [due, setDue] = useState(0) // số lịch bảo trì cần nhắc (quá hạn + 7 ngày tới)
+  const [duyet, setDuyet] = useState(0) // quản lý: báo giá chờ duyệt; nhân viên: báo giá của mình bị trả lại
   const path = useHashPath()
 
   useEffect(() => {
@@ -88,8 +99,18 @@ export default function App() {
     const load = () => supabase.from('maintenance').select('id', { count: 'exact', head: true })
       .eq('status', 'pending').lte('due_date', d.toLocaleDateString('sv-SE'))
       .then(({ count }) => setDue(count || 0))
-    load()
-    const t = setInterval(load, 5 * 60 * 1000)
+    const loadDuyet = () => {
+      if (!['admin', 'manager', 'sales'].includes(me.role)) return
+      const dem = (bang) => {
+        let q = supabase.from(bang).select('id', { count: 'exact', head: true })
+        q = ['admin', 'manager'].includes(me.role) ? q.eq('approval', 'pending') : q.eq('approval', 'returned').eq('created_by', me.id)
+        return q.then(({ count }) => count || 0)
+      }
+      // Báo giá + hợp đồng (hợp đồng đã ký không còn chờ duyệt)
+      Promise.all([dem('quotes'), dem('contracts')]).then(([a, b]) => setDuyet(a + b))
+    }
+    load(); loadDuyet()
+    const t = setInterval(() => { load(); loadDuyet() }, 5 * 60 * 1000)
     return () => clearInterval(t)
   }, [me, path])
 
@@ -106,6 +127,9 @@ export default function App() {
   const [base, param] = path.split('/')
   // Trang in báo giá: không có menu, để in / lưu PDF cho gọn
   if (base === 'bao-gia' && param) return <MeContext.Provider value={me}><BaoGiaIn id={param} /></MeContext.Provider>
+  if (base === 'ho-so-tt' && param) return <MeContext.Provider value={me}><HoSoIn param={param} /></MeContext.Provider>
+  if (base === 'thiet-ke' && param) return <MeContext.Provider value={me}><Suspense fallback={<div className="center"><p className="muted">Đang tải bản vẽ 3D…</p></div>}><ThietKe3D param={param} me={me} /></Suspense></MeContext.Provider>
+  if (base === 'hop-dong-in' && param) return <MeContext.Provider value={me}><HopDongIn id={param} /></MeContext.Provider>
   if (base === 'don-hang-in' && param) return <MeContext.Provider value={me}><DonHangIn id={param} /></MeContext.Provider>
 
   const visible = PAGES.filter((p) => !p.roles || p.roles.includes(me.role))
@@ -124,7 +148,8 @@ export default function App() {
             {visible.filter((p) => !p.hidden).map((p) => (
               <a key={p.path} href={'#/' + p.path} className={p === page || p.path === page.menu ? 'active' : ''} onClick={() => setMenuOpen(false)}>
                 {p.label}
-                {p.badge && due > 0 && <span className="badge" title="Quá hạn hoặc trong 7 ngày tới">{due}</span>}
+                {p.badge === 'bao-tri' && due > 0 && <span className="badge" title="Quá hạn hoặc trong 7 ngày tới">{due}</span>}
+                {p.badge === 'duyet' && duyet > 0 && <span className="badge" title={['admin', 'manager'].includes(me.role) ? 'Báo giá / hợp đồng chờ duyệt' : 'Báo giá / hợp đồng bị trả lại'}>{duyet}</span>}
               </a>
             ))}
           </nav>

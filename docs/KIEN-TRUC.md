@@ -50,7 +50,7 @@ Thêm vai trò mới: sửa `check (role in (...))` của `profiles` bằng migr
 | `profiles` | Hồ sơ nhân sự (1-1 với `auth.users`) | tự tạo bởi trigger `on_auth_user_created` |
 | `user_branches` | Nhân sự ↔ chi nhánh được làm việc | |
 | `customers` | Khách hàng | `branch_id` rỗng = dùng chung. v0.5: `kind` individual (Cá nhân) / company (Công ty); `email`; cá nhân có `id_number` (CCCD); công ty có `tax_code` (MST 10 số hoặc 10-3), `representative`, `rep_title`, `contact_name`, `contact_phone` |
-| `products` | Sản phẩm, giá bán, giá vốn | v0.5: `brand`, `model`, `origin`, `specs` (mỗi dòng 1 thông số), `description`, `image_path` (ảnh trong bucket công khai `san-pham/<product_id>/...`) |
+| `products` | Sản phẩm, giá bán, giá vốn | v0.5: `brand`, `model`, `origin`, `specs` (mỗi dòng 1 thông số), `description`, `image_path` (ảnh trong bucket công khai `san-pham/<product_id>/...`; nếu bắt đầu bằng `/` là ảnh đóng gói sẵn trong app `public/sp/`); v1.2: `datasheet_url` |
 | `order_items` | (từ v0.4) `product_id` có thể rỗng khi dòng là công lắp đặt; khi đó dùng `description` | dòng không sản phẩm không trừ kho |
 | `stock_moves` | Mọi lần hàng vào/ra kho | qty dương = vào, âm = ra |
 | `orders` / `order_items` | Đơn bán và dòng hàng | `status`: confirmed / cancelled |
@@ -103,11 +103,12 @@ Mối nối **Báo giá → Hợp đồng → Đơn hàng** nằm ở `contracts
 
 Hàm nội bộ (không cấp cho trình duyệt): `require_role`, `require_branch`, `log_audit`,
 `next_doc_code`, `stock_qty`, `handle_new_user`, `touch_updated_at`, `sole_branch_id`, `set_customer_stage_internal`, `regen_maintenance`, `product_spec_line`.
-Từ 0.5.3 (migration 20261218000001) đã thu hồi EXECUTE của cả `authenticated` trên các hàm này. Hàm mới phải tự
-`revoke execute ... from public, anon` (+ `authenticated` nếu là hàm nội bộ): quyền mặc định theo schema không chặn được
-quyền PUBLIC sẵn có. `supabase/tests/kiem-thu-ham-noi-bo.sql` giữ danh sách RPC được mở cho `authenticated`.
 
 ## 5. API máy chủ (`worker/index.js`)
+
+Worker dùng khoá bí mật (vai trò `service_role`) chỉ để gọi Auth Admin và **đọc `profiles`** (migration `20261217000001` cấp riêng quyền này,
+vì project Supabase mới không tự cấp quyền bảng cho `service_role`).
+
 
 | Đường dẫn | Ai | Việc |
 |---|---|---|
@@ -117,6 +118,10 @@ quyền PUBLIC sẵn có. `supabase/tests/kiem-thu-ham-noi-bo.sql` giữ danh s�
 
 Biến môi trường Worker: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (trong `wrangler.jsonc`),
 `SUPABASE_SECRET_KEY` (**secret**, đặt bằng `wrangler secret put`).
+
+## 5b. Sao lưu
+
+Chưa có (chưa có bản THẬT). Khi tạo bản THẬT sẽ chép cơ chế sao lưu tự động của T&T CRM (GitHub Actions + `scripts/`).
 
 ## 6. Thư mục
 
@@ -133,3 +138,144 @@ supabase/
 docs/             tài liệu: hướng dẫn, kiến trúc, mẫu prompt, nhật ký phiên bản
 wrangler.jsonc    cấu hình Cloudflare (bản THẬT + env "thu")
 ```
+
+## v1.3 · Duyệt báo giá
+- `quotes.approval`: `none` (chưa gửi duyệt) → `pending` (chờ duyệt) → `approved` / `returned` (trả lại, `review_note` bắt buộc).
+  Cột kèm: `submitted_at/by`, `reviewed_at/by`. Tách riêng với `status` (gửi khách / khách chọn).
+- RPC `quote_submit(p_id)` (admin, manager, sales), `quote_review(p_id, p_approve, p_note)` (admin, manager; chỉ chi nhánh mình thấy).
+- Trigger `quotes_check_approval`: chặn đổi `status` sang `sent` / `accepted` khi chưa `approved` → chặn luôn `contract_create`.
+- `quote_save`: sửa báo giá đang `pending` / `approved` → về `pending`, `sent` → `draft`.
+- Báo giá có trước v1.3 mà `status <> 'draft'` được gán `approved` khi chạy migration.
+
+## v1.4 · Hợp đồng mẫu + duyệt hợp đồng
+- `contracts.state`: `draft` (nháp: chưa có đơn, chưa trừ kho) → `signed` (khách đã ký). Hợp đồng có trước v1.4 = `signed` + `approved`.
+- Duyệt giống báo giá: `approval`, `submitted_at/by`, `reviewed_at/by`, `review_note`. RPC `contract_submit(p_id)`, `contract_review(p_id, p_approve, p_note)`.
+- Nội dung in: `template` (`company` / `individual`, mặc định theo `customers.kind`), `project_name`, `site_address`, `build_days`,
+  `payment_terms` jsonb `[{label, percent, condition}]` (tổng = 100, kiểm bởi `contract_check_terms`; mặc định `contract_default_terms`).
+- `contract_create(p)`: chỉ tạo HĐ nháp + chuyển báo giá sang "Khách chọn" (báo giá phải đã duyệt).
+- `contract_sign(p_id, p_sign_date)`: trigger `contracts_check_approval` chặn khi chưa `approved`; tạo đơn hàng, trừ kho, khách → `contracted`, sinh lịch bảo trì.
+- `contract_update(p)`: sửa nội dung in khi còn nháp (đang chờ / đã duyệt → về `pending`); HĐ đã ký chỉ sửa nghiệm thu, bảo hành, phụ trách, file, ghi chú.
+- `contract_delete_draft(p_id)`: xoá HĐ nháp, báo giá về `sent` (đã duyệt) hoặc `draft`.
+- `regen_maintenance` và `customer_set_stage` (nghiệm thu) chỉ áp cho HĐ `signed`.
+- Giao diện: trang in `#/hop-dong-in/<id>` (`src/pages/HopDongIn.jsx`, 2 mẫu + phụ lục bảng giá); `src/lib/hopDong.js` (đợt mặc định, chia tiền: đợt cuối nhận phần lẻ);
+  trang "Duyệt BG / HĐ" có ô Loại; số đếm trên menu cộng cả hợp đồng. Bên B lấy từ `src/lib/congTy.js` (`daiDien`, `chucVu`).
+
+## v1.5 · Hồ sơ thanh toán
+Chỉ lập cho hợp đồng **đã ký** (`contract_for_docs` chặn bản nháp và hợp đồng chi nhánh khác).
+
+| Bảng | Nội dung |
+|---|---|
+| `deliveries` + `delivery_items` | Phiếu giao hàng `PGH-…`, giao nhiều lần; mỗi dòng gắn `quote_item_id`, số lượng ≤ phần còn chưa giao, `serials` (mỗi dòng một số). Không trừ kho (đã trừ khi ký HĐ) |
+| `acceptances` | Biên bản nghiệm thu `BBNT-…`, 1 bản / hợp đồng; ghi `contracts.accept_date` và tính lại lịch bảo trì |
+| `payment_requests` | Đề nghị thanh toán `DNTT-…`, 1 bản / đợt |
+| `vat_invoices` | Thông tin hoá đơn VAT / đợt: thuế suất (mặc định 10), số, ngày, file (`hop-dong/<id>/hoa-don/…`) |
+
+View `contract_stages` (security_invoker): tách `payment_terms` thành từng đợt, số tiền đợt (đợt cuối nhận phần lẻ),
+luỹ kế, `pay_status` paid/partial/unpaid tính từ số đã thu của đơn hàng (thu tiền tự đánh dấu đợt), `stage_due` còn phải thu.
+
+| RPC | Vai trò |
+|---|---|
+| `delivery_create(p jsonb)`, `delivery_delete(id)` | admin, manager, sales |
+| `delivery_set_serials(item, serials)` | + technician, installer |
+| `acceptance_save(p jsonb)` | admin, manager, sales, technician, installer |
+| `payment_request_create(contract, stage, date)` | admin, manager, sales, accountant |
+| `vat_invoice_save(p jsonb)` | admin, manager, accountant |
+
+`customer_set_stage(..., 'accepted')` tự tạo/cập nhật BBNT qua `acceptance_upsert_internal` (hàm nội bộ, không mở cho trình duyệt).
+Bản in: `#/ho-so-tt/<contractId>.<đợt>.<hd,bbnt,pgh,dntt,vat>[.<deliveryId>]` (`src/pages/HoSoIn.jsx`), mục quản lý ở
+thẻ hợp đồng (`src/pages/HoSoThanhToan.jsx`).
+
+## v1.6 · Tài chính quản trị
+CRM là sổ thu – chi **quản trị** (công ty chưa dùng phần mềm kế toán); không thay sổ sách / tờ khai thuế.
+Vai trò mới `marketing` (Marketing): chỉ để nhận hoa hồng, quyền xem như nhân viên thường.
+
+| Bảng / view | Nội dung | Ai đọc |
+|---|---|---|
+| `funds`, view `fund_balances` | Quỹ (bank / cash), số dư = đầu kỳ + thu − chi ± chuyển quỹ (từ ngày đầu kỳ) | admin, accountant |
+| `payments.fund_id` | Phiếu thu vào quỹ nào; trống thì trigger chọn theo hình thức (tiền mặt → quỹ tiền mặt, còn lại → ngân hàng) | như payments |
+| `expenses` | Phiếu chi `PC-`: purchase / install / commission / transport / salary / marketing / office / tax / other; huỷ (void) kèm lý do | admin, accountant |
+| `fund_transfers` | Chuyển quỹ `CQ-` | admin, accountant |
+| `partners` | supplier (NCC) · agent (đại lý) · partner (đối tác) · contractor (đội thi công thuê ngoài) | admin, accountant |
+| `purchases` + `purchase_items`, view `purchase_summary` | Phiếu nhập mua `PN-`: tăng kho (`stock_moves.purchase_id`), công nợ NCC = tổng − phiếu chi purchase | admin, accountant |
+| `contract_commissions`, view `commission_status` | Hoa hồng: % × giá trị HĐ (gồm VAT). `eligible` = đơn của HĐ đã thu đủ | admin, accountant |
+| `contract_installs`, view `install_status` | Nhân công: kWp × đơn giá (đội riêng → mặc định) | admin, accountant |
+| `order_item_costs` | Giá vốn (= `products.cost`, giá đại lý) chốt khi tạo dòng bán (trigger) | admin |
+| `finance_settings` | % KD (5), % Marketing (2), đơn giá lắp đặt mặc định, VAT ước tính (10) | admin |
+
+Ký hợp đồng (trigger `contracts_after_sign` → `contract_finance_init`): tự tạo hoa hồng KD cho người lập HĐ (nếu là sales) và dòng nhân công (kWp báo giá).
+
+| RPC | Vai trò | Chặn |
+|---|---|---|
+| `expense_create(p)`, `expense_void(id, lý do)` | admin, accountant | quỹ tiền mặt âm; trả NCC / hoa hồng / nhân công vượt còn lại; hoa hồng khi HĐ chưa thu đủ 100% |
+| `fund_transfer(p)` | admin, accountant | 2 quỹ trùng, tiền mặt âm |
+| `partner_save(p)`, `purchase_create(p)` | admin, accountant | |
+| `fund_save(p)`, `finance_settings_save(p)`, `purchase_void(id, lý do)` | admin | huỷ phiếu nhập khi đã trả tiền / kho không đủ |
+| `commission_save(p)`, `commission_delete(id)`, `install_save(p)` | admin | giảm dưới số đã chi |
+| `contract_profit(id)`, `finance_report(từ, đến)` | admin | |
+| `add_payment(p)` | (như cũ) + `fund_id` tuỳ chọn | |
+
+Báo cáo (`finance_report`): doanh thu + giá vốn theo ngày đơn; nhân công, hoa hồng, chi phí khác gắn HĐ theo tháng ký;
+chi phí chung theo ngày chi; số liệu gồm VAT; VAT đầu ra ước tính = doanh thu × r / (100 + r), chưa trừ đầu vào.
+Giao diện: trang "Thu – chi" (`src/pages/TaiChinh.jsx`), "Báo cáo tài chính" (`src/pages/BaoCaoTaiChinh.jsx`),
+mục "Chi phí & lãi công trình" ở thẻ hợp đồng (`src/pages/TaiChinhHopDong.jsx`), ô tài chính ở Tổng quan (admin).
+
+## v1.7 · Khảo sát công trình + bản vẽ 3D
+| Bảng | Nội dung | Ai đọc |
+|---|---|---|
+| `surveys` | Phiếu khảo sát `KS-`: mái (`ton`/`ngoi`/`be_tong`/`mat_dat`/`khac`), pha điện, loại giá điện (household / business), kWh + tiền điện / tháng, % tự dùng, vật cản; `design` (jsonb bố trí tấm), `panel_product_id`, `panel_count`, `kwp`, `specific_yield` (kWh/kWp/tháng), `image_path` (ảnh 3D) | như khách hàng (theo chi nhánh) |
+| `survey_files` | Ảnh / file SketchUp (bucket `khao-sat`, đường dẫn `<survey_id>/...`) | như phiếu |
+| `quotes.survey_id` | Báo giá theo phiếu khảo sát (in bản vẽ + hiệu quả) | như báo giá |
+| `solar_settings` | Vĩ độ, giờ nắng đỉnh (PSH), hệ số PR, VAT điện, bậc giá sinh hoạt (jsonb), giá kinh doanh | mọi người dùng |
+
+| RPC | Vai trò | Chặn |
+|---|---|---|
+| `survey_save(p)` | admin, manager, sales, technician | khác chi nhánh; mái / loại giá / pha / % sai; ngày tương lai. Tạo mới: khách `new` → `surveyed` |
+| `survey_save_design(p)` | như trên | design > 400 KB, số tấm / sản lượng ngoài khoảng, ảnh không thuộc phiếu |
+| `survey_file_add(p)`, `survey_file_delete(id)` | như trên (xoá: người tải hoặc admin/manager) | đường dẫn ngoài thư mục phiếu |
+| `survey_delete(id)` | admin, manager | phiếu đã gắn báo giá |
+| `quote_set_survey(quote, survey)` | admin, manager, sales | báo giá đã chốt; phiếu của khách khác |
+| `solar_settings_save(p)` | admin | giá âm, PSH ngoài 2–7 |
+
+Tính toán ở giao diện (chỉ ước tính): `src/lib/nangLuong.js` (hệ số nghiêng – hướng, sản lượng = PSH × hệ số × PR × 30,42;
+tiền điện bậc thang + VAT; tiết kiệm = tiền(tiêu thụ) − tiền(tiêu thụ − tự dùng), phần dư phát lưới không tính tiền),
+`src/lib/banVe.js` (khối nhà, mặt mái, xếp tấm tránh vật cản, khoảng cách hàng trên mái bằng).
+Kiểu khối (`shape`): `mot-mai`, `hai-mai`, `bang`, `dat`, `khung` (v1.7.1: mái bằng + giàn khung cao; thêm `fw`, `fd` cỡ khung, `fh` cao cột mép thấp từ sàn mái, `fx`, `fy` lệch khung; vật cản thấp hơn `fh` không chặn tấm).
+Giao diện: mục "Khảo sát công trình" trong chi tiết khách (`src/pages/KhaoSat.jsx`), trang vẽ `#/thiet-ke/<id>`
+(`src/pages/ThietKe3D.jsx` + `src/components/Canh3D.jsx`, three.js, tải riêng khi mở), trang hiệu quả trong `BaoGiaIn.jsx`.
+
+## v1.8 · Biểu giá điện chi tiết + bảng tính hiệu quả theo báo giá
+| Bảng / cột | Nội dung |
+|---|---|
+| `solar_settings.tariffs` | `{kinh_doanh, san_xuat: [{key, ten, bt, td, cd}]}` giá 3 khung giờ theo cấp điện áp (đ/kWh chưa VAT) |
+| `solar_settings.household_tiers` | Sinh hoạt bậc thang (5 bậc từ 01/11/2026) |
+| `solar_settings.use_peak_pct`, `use_offpeak_pct`, `solar_peak_pct` | Tỷ lệ khách dùng giờ cao / thấp điểm mặc định; tỷ lệ điện mặt trời rơi vào giờ cao điểm (mặc định 0) |
+| `solar_settings.battery_dod`, `battery_eff`, `export_price`, `tariff_note` | Pin lưu trữ (90% / 90%), giá bán điện dư mặc định (0 = chống phát ngược), căn cứ biểu giá |
+| `surveys.customer_type` | `household` / `business` / `production`; thêm `voltage_key`, `peak_pct`, `offpeak_pct` |
+| `quotes.energy` | Số liệu bảng tính của báo giá (ghi đè khảo sát): monthly_kwh, customer_type, voltage_key, peak_pct, offpeak_pct, self_use_pct, specific_yield, export_price |
+
+| RPC | Vai trò | Chặn |
+|---|---|---|
+| `quote_energy_save(quote, p)` | admin, manager, sales (chi nhánh của khách) | loại giá / cấp điện áp sai, % ngoài 0–100, cao + thấp điểm > 100%, sản lượng riêng ngoài 30–250 |
+| `solar_settings_save(p)` (sửa) | admin | nhận "4,8"; lỗi tiếng Việt theo từng ô; mốc bậc phải tăng; giá âm; biểu rỗng |
+| `survey_save(p)` (sửa) | như cũ | thêm loại sản xuất, cấp điện áp, tỷ lệ khung giờ |
+
+Hàm nội bộ `solar_num(p, k, tên, min, max)` (không mở cho người dùng). Kiểm tra quyền: 52 hàm.
+Tính ở `src/lib/nangLuong.js` → `tinhHieuQua()`: điện mặt trời dùng trực tiếp (% tự dùng) thay điện giờ bình thường; phần dư sạc pin
+(pin kWh × dod × 30,42 ngày), xả × eff vào buổi tối thay giờ cao điểm trước; còn dư → bán theo giá (hoặc bỏ phí nếu 0);
+tiết kiệm = tiền trước − tiền sau + tiền bán; hoàn vốn (tháng) = tổng báo giá ÷ tiết kiệm/tháng, làm tròn lên.
+`thietBiBaoGia(items)`: kWp = Σ số tấm × Wp (tên tấm pin), pin lưu trữ kWh đọc từ tên ("14,3 KWH" hoặc "51,2V 100Ah").
+Giao diện: nút "Bảng tính hiệu quả" ở từng báo giá (`src/pages/BangTinhHieuQua.jsx`); bản in báo giá in trang hiệu quả khi có khảo sát hoặc điện tiêu thụ.
+
+## v1.9 · Quản trị điều chỉnh báo giá đã chốt / đã ký
+| Bảng / cột | Nội dung |
+|---|---|
+| `quote_revisions` | Bản cũ trước mỗi lần điều chỉnh: `rev_no`, `reason` (bắt buộc), `snapshot` = `{quote, items}`, `old_total`, `new_total`, người / lúc sửa. Đọc theo chi nhánh của khách; chỉ ghi qua RPC |
+| `quotes.revision` | Số lần đã điều chỉnh (0 = chưa). Bản in ghi "(điều chỉnh lần n)" |
+
+| RPC | Vai trò | Việc làm / chặn |
+|---|---|---|
+| `quote_admin_revise(p)` | **chỉ admin** | Chỉ báo giá `accepted`; bắt buộc lý do. Lưu bản cũ → sửa dòng tại chỗ theo `id` (thêm dòng không id, xoá dòng không gửi) → giữ `accepted` + `approved`. HĐ: `value` = tổng mới. Đã ký: kho chênh theo sản phẩm (xuất thêm `sale`, trả lại `sale_cancel`, chặn khi thiếu tồn), làm lại `order_items` (giá vốn sản phẩm cũ giữ nguyên), đơn `subtotal/discount/total`; `contract_installs.kwp` theo kWp mới. Chặn: dòng đã giao bị xoá / đổi thiết bị / giảm dưới số đã giao; đơn đã huỷ. Trả về `{rev_no, old_total, new_total, paid, debt, stock[], warnings[]}` (trả thừa, hoa hồng / nhân công đã chi vượt, hoá đơn VAT đã xuất) |
+
+Hoa hồng tự theo (% × giá trị HĐ, view `commission_status`). Kiểm tra quyền: 53 hàm.
+Giao diện: `KhachHangChiTiet.jsx` nút "Điều chỉnh" (admin, báo giá đã chốt) mở `BaoGiaForm` chế độ `revise`, hộp kết quả, "Bản cũ (n)";
+in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).

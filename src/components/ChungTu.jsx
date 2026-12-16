@@ -13,10 +13,11 @@ export function useDocTitle(title) {
   }, [title])
 }
 
-export function PrintToolbar() {
+export function PrintToolbar({ children }) {
   return (
     <div className="print-toolbar no-print">
       <button className="primary" onClick={() => window.print()}>In / Lưu PDF</button>
+      {children}
       <span className="muted small">Trong hộp thoại in, chọn máy in "Lưu dưới dạng PDF" (Save as PDF).</span>
     </div>
   )
@@ -25,13 +26,14 @@ export function PrintToolbar() {
 export function DocHead() {
   return (
     <header className="doc-head">
-      <img src={CONG_TY.logo} alt="Thiên Lộc" />
+      <img src={CONG_TY.logo} alt={CONG_TY.tenNgan} />
       <div>
         <b>{CONG_TY.ten}</b>
         <div>Mã số thuế: {CONG_TY.mst}</div>
         <div>Địa chỉ: {CONG_TY.diaChi}</div>
         {CONG_TY.dienThoai && <div>Điện thoại: {CONG_TY.dienThoai}{CONG_TY.email && ' · Email: ' + CONG_TY.email}</div>}
         <div>Tài khoản: {CONG_TY.taiKhoan}</div>
+        {CONG_TY.website && <div>Website: {CONG_TY.website}</div>}
       </div>
     </header>
   )

@@ -71,8 +71,11 @@ export function ChiTietDon({ order, onClose, onChanged, inCustomer }) {
   const k = hd.data?.[0]
   const [amount, setAmount] = useState(order.debt)
   const [method, setMethod] = useState('cash')
+  const [fund, setFund] = useState('')
+  // Quỹ: chỉ Quản trị / Kế toán đọc được (RLS); vai trò khác để database tự chọn theo hình thức.
+  const funds = useLoad(() => ['admin', 'accountant'].includes(me.role) ? select('funds', 'id, name, active', (x) => x.order('sort')) : Promise.resolve([]), [me.role])
   const items = useLoad(() => select('order_items', 'qty, price, amount, description, products(name, unit)', (x) => x.eq('order_id', order.id)), [order.id])
-  const pays = useLoad(() => select('payments', '*', (x) => x.eq('order_id', order.id).order('created_at')), [order.id])
+  const pays = useLoad(() => select('payments', '*, funds(name)', (x) => x.eq('order_id', order.id).order('created_at')), [order.id])
 
   return (
     <Modal title={`Đơn ${order.code}`} onClose={onClose}>
@@ -101,7 +104,7 @@ export function ChiTietDon({ order, onClose, onChanged, inCustomer }) {
       <Table rows={pays.data} empty="Chưa thu tiền." columns={[
         { key: 'code', label: 'Mã' },
         { key: 'paid_on', label: 'Ngày', render: (r) => date(r.paid_on) },
-        { key: 'method', label: 'Hình thức', render: (r) => METHOD_LABEL[r.method] },
+        { key: 'method', label: 'Hình thức', render: (r) => METHOD_LABEL[r.method] + (r.funds?.name ? ' · ' + r.funds.name : '') },
         { key: 'amount', label: 'Số tiền', align: 'right', render: (r) => money(r.amount) },
       ]} />
       {order.status === 'confirmed' && order.debt > 0 && ['admin', 'manager', 'accountant', 'sales'].includes(me.role) && (
@@ -112,7 +115,13 @@ export function ChiTietDon({ order, onClose, onChanged, inCustomer }) {
               {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <ActionButton onClick={async () => { await rpc('add_payment', { p: { order_id: order.id, amount: Number(amount), method } }); onChanged() }}>
+          {funds.data?.length > 0 && <Field label="Vào quỹ">
+            <select value={fund} onChange={(e) => setFund(e.target.value)}>
+              <option value="">Tự chọn theo hình thức</option>
+              {funds.data.filter((f) => f.active).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </Field>}
+          <ActionButton onClick={async () => { await rpc('add_payment', { p: { order_id: order.id, amount: Number(amount), method, fund_id: fund || null } }); onChanged() }}>
             Thu tiền
           </ActionButton>
         </div>

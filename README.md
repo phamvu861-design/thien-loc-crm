@@ -1,6 +1,7 @@
 # Thiên Lộc CRM
 
 CRM của công ty Thiên Lộc (lắp đặt điện năng lượng mặt trời), dựng từ bộ mã mẫu quản lý bán hàng.
+Từ v1.9.0 dùng chung tính năng với T&T CRM (repo `phamvu861-design/tt-crm`); dữ liệu, database và app Cloudflare tách riêng hoàn toàn.
 Phiên bản hiện tại: xem [`CHANGELOG.md`](CHANGELOG.md).
 
 Bộ mã nguồn sạch để dựng một webapp quản lý bán hàng mới trên **Supabase** (database + đăng nhập)

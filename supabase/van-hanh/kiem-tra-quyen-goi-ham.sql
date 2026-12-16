@@ -1,0 +1,35 @@
+-- CHỈ ĐỌC, không sửa gì. Kiểm tra trình duyệt (anon = chưa đăng nhập, authenticated = đã đăng nhập)
+-- có gọi được hàm nội bộ nào không. Chạy được trên cả project THỬ và THẬT.
+-- Kết quả đúng: 1 dòng "OK" (25 RPC trước v1.5.0, 31 từ v1.5.0, 44 từ v1.6.0, 51 từ v1.7.0, 52 từ v1.8.0, 53 từ v1.9.0; giao diện được mở cho authenticated, anon không gọi được hàm nào).
+with ham as (
+  select p.oid::regprocedure::text as ten, p.proname,
+         has_function_privilege('anon', p.oid, 'execute') as anon_goi_duoc,
+         has_function_privilege('authenticated', p.oid, 'execute') as dang_nhap_goi_duoc
+  from pg_proc p where p.pronamespace = 'public'::regnamespace
+), rpc as (
+  select unnest(array['add_payment','admin_save_user','app_role','branch_save','can_see_branch','cancel_order',
+    'contract_create','contract_delete_draft','contract_review','contract_sign','contract_submit','contract_update',
+    'create_order','customer_save','customer_set_stage','dashboard_summary','is_active_user','maintenance_assign',
+    'maintenance_done','product_save','quote_review','quote_save','quote_set_status','quote_submit','stock_move',
+    -- v1.5.0
+    'delivery_create','delivery_set_serials','delivery_delete','acceptance_save','payment_request_create','vat_invoice_save',
+    -- v1.6.0
+    'fund_save','fund_transfer','finance_settings_save','partner_save','purchase_create','purchase_void',
+    'commission_save','commission_delete','install_save','expense_create','expense_void','contract_profit','finance_report',
+    -- v1.7.0
+    'survey_save','survey_save_design','survey_file_add','survey_file_delete','survey_delete','quote_set_survey','solar_settings_save',
+    -- v1.8.0
+    'quote_energy_save',
+    -- v1.9.0
+    'quote_admin_revise']) as proname
+), loi as (
+  select 'LỖ HỔNG' as ket_qua, ten as ham,
+         case when anon_goi_duoc then 'chưa đăng nhập cũng gọi được' else 'người đã đăng nhập gọi được hàm nội bộ' end as chi_tiet
+  from ham
+  where anon_goi_duoc or (dang_nhap_goi_duoc and proname not in (select proname from rpc))
+)
+select * from loi
+union all
+select 'OK', (select count(*) from ham where dang_nhap_goi_duoc)::text || ' hàm mở cho người đã đăng nhập',
+       'không có hàm nội bộ nào bị mở'
+where not exists (select 1 from loi);

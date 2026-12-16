@@ -65,7 +65,14 @@ begin
     and p.proname not in ('app_role', 'is_active_user', 'can_see_branch', 'branch_save', 'admin_save_user',
       'customer_save', 'customer_set_stage', 'product_save', 'stock_move', 'create_order', 'add_payment', 'cancel_order',
       'dashboard_summary', 'quote_save', 'quote_set_status', 'contract_create', 'contract_update',
-      'maintenance_done', 'maintenance_assign');
+      'maintenance_done', 'maintenance_assign',
+      -- v1.2–v1.9 (chép từ T&T CRM)
+      'quote_submit', 'quote_review', 'contract_submit', 'contract_review', 'contract_sign', 'contract_delete_draft',
+      'delivery_create', 'delivery_set_serials', 'delivery_delete', 'acceptance_save', 'payment_request_create', 'vat_invoice_save',
+      'fund_save', 'fund_transfer', 'finance_settings_save', 'partner_save', 'purchase_create', 'purchase_void',
+      'commission_save', 'commission_delete', 'install_save', 'expense_create', 'expense_void', 'contract_profit', 'finance_report',
+      'survey_save', 'survey_save_design', 'survey_file_add', 'survey_file_delete', 'survey_delete', 'quote_set_survey',
+      'solar_settings_save', 'quote_energy_save', 'quote_admin_revise');
   if v_la is not null then raise exception 'LỖI KIỂM THỬ: authenticated gọi được hàm ngoài danh sách RPC: %', v_la; end if;
 end $$;
 

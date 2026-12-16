@@ -15,6 +15,8 @@ export default function TongQuan() {
     [from, to, branch],
   )
   const maint = useLoad(loadUpcoming, [])
+  // Quản trị: ô tài chính tháng này (database chỉ cho admin gọi finance_report)
+  const tc = useLoad(() => me.role === 'admin' ? rpc('finance_report', { p_from: firstOfMonth(), p_to: today() }) : Promise.resolve(null), [me.role])
   const max = Math.max(1, ...(data?.by_day || []).map((d) => Number(d.revenue)))
 
   return (
@@ -25,6 +27,20 @@ export default function TongQuan() {
         <Field label="Đến ngày"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <BranchSelect branches={me.branches} value={branch} onChange={setBranch} allLabel="Tất cả chi nhánh được xem" />
       </div>
+      {tc.data && (() => {
+        const r = tc.data
+        const quy = r.funds.reduce((a, f) => a + Number(f.balance), 0)
+        const tra = Number(r.payable.supplier) + Number(r.payable.commission_due) + Number(r.payable.commission_waiting) + Number(r.payable.install)
+        const lai = r.months.reduce((a, m) => a + Number(m.profit), 0)
+        return (
+          <div className="stats tc-tong-quan">
+            <div className="stat"><span>Tồn quỹ</span><b>{money(quy)}</b></div>
+            <div className="stat"><span>Phải thu khách</span><b>{money(r.receivable.total)}</b></div>
+            <div className="stat warn"><span>Phải trả</span><b>{money(tra)}</b></div>
+            <div className="stat"><span>Lãi tháng này · <a href="#/bao-cao-tc">Báo cáo →</a></span><b>{money(lai)}</b></div>
+          </div>
+        )
+      })()}
       <div className="card remind">
         <div className="card-head">
           <h3>Nhắc bảo trì: quá hạn và 7 ngày tới {maint.data?.length > 0 && <span className="badge">{maint.data.length}</span>}</h3>

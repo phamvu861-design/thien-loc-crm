@@ -3,6 +3,7 @@ import { useMe, go } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, today, METHOD_LABEL } from '../lib/format'
 import { useLoad, Field, Status, ActionButton, BranchSelect } from '../components/ui'
+import ChonSanPham from '../components/ChonSanPham'
 
 export default function TaoDon() {
   const me = useMe()
@@ -15,7 +16,7 @@ export default function TaoDon() {
   const [method, setMethod] = useState('cash')
   const [note, setNote] = useState('')
 
-  const products = useLoad(() => select('products', 'id, sku, name, unit, price', (q) => q.eq('active', true).order('name')), [])
+  const products = useLoad(() => select('products', 'id, sku, name, unit, price, brand, model, image_path', (q) => q.eq('active', true).order('name')), [])
   const customers = useLoad(() => select('customers', 'id, code, name, phone', (q) => q.order('name').limit(1000)), [])
   const stock = useLoad(
     () => (branch ? select('stock_levels', 'product_id, qty', (q) => q.eq('branch_id', branch)) : Promise.resolve([])),
@@ -62,11 +63,8 @@ export default function TaoDon() {
           </select>
         </Field>
         <Field label="Ngày đơn"><input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} /></Field>
-        <Field label="Thêm sản phẩm">
-          <select value="" onChange={(e) => addItem(e.target.value)}>
-            <option value="">— Chọn sản phẩm —</option>
-            {products.data?.map((p) => <option key={p.id} value={p.id}>{p.sku} · {p.name} (tồn {stockOf(p.id)})</option>)}
-          </select>
+        <Field label="Thêm sản phẩm (gõ để tìm, Enter hoặc bấm để thêm)" wide>
+          <ChonSanPham products={products.data} onPick={(p) => addItem(p.id)} extra={(p) => `tồn ${stockOf(p.id)} ${p.unit}`} />
         </Field>
       </div>
 

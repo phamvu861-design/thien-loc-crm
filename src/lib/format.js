@@ -5,7 +5,7 @@ export const today = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD 
 export const firstOfMonth = () => today().slice(0, 8) + '01'
 
 export const ROLE_LABEL = { admin: 'Quản trị', manager: 'Quản lý', accountant: 'Kế toán', sales: 'Bán hàng',
-  technician: 'Kỹ thuật khảo sát', installer: 'Đội lắp đặt' }
+  technician: 'Kỹ thuật khảo sát', installer: 'Đội lắp đặt', marketing: 'Marketing' }
 export const METHOD_LABEL = { cash: 'Tiền mặt', transfer: 'Chuyển khoản', card: 'Thẻ' }
 
 // Giai đoạn khách hàng (khớp check của customers.stage)
@@ -13,6 +13,7 @@ export const STAGE_LABEL = {
   new: 'Mới liên hệ', surveyed: 'Đã khảo sát', quoted: 'Đã báo giá', contracted: 'Đã ký HĐ',
   installing: 'Đang lắp đặt', accepted: 'Đã nghiệm thu', maintaining: 'Đang bảo trì', lost: 'Không thành công',
 }
+export const APPROVAL_LABEL = { none: 'Chưa gửi duyệt', pending: 'Chờ duyệt', approved: 'Đã duyệt', returned: 'Bị trả lại' }
 export const QUOTE_STATUS_LABEL = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách chọn', rejected: 'Không chọn' }
 export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE') }
 export const warranty = (m) => (!m ? '' : m % 12 === 0 ? `${m / 12} năm` : `${m} tháng`)
@@ -49,3 +50,4 @@ export function dueLabel(d, status) {
   const n = daysLeft(d)
   return n < 0 ? `Quá hạn ${-n} ngày` : n === 0 ? 'Hôm nay' : `Còn ${n} ngày`
 }
+export const dateTime = (d) => (d ? new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '')

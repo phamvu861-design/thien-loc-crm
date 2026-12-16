@@ -1,6 +1,9 @@
 -- KIỂM THỬ v0.3.0: tiến độ khách hàng + báo giá. Chạy SAU migration 20261212000001.
 -- Toàn bộ trong begin ... rollback. Kết quả mong đợi: 'TẤT CẢ KIỂM THỬ v0.3 ĐẠT'.
 begin;
+-- Từ v1.3 báo giá phải duyệt mới gửi khách / chốt / lập hợp đồng. Bộ này kiểm nghiệp vụ cũ nên tạm tắt
+-- chốt chặn duyệt trong giao dịch thử (rollback ở cuối). Phần duyệt được kiểm riêng ở kiem-thu-v130.sql.
+alter table public.quotes disable trigger quotes_check_approval;
 
 insert into public.branches(id, code, name) values
   ('10000000-0000-0000-0000-0000000000b1', 'TB1', 'Test CN B1'),

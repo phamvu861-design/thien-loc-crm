@@ -2,6 +2,12 @@
 -- Chạy SAU migration 20261213000001. Toàn bộ trong begin ... rollback.
 -- Kết quả mong đợi: 'TẤT CẢ KIỂM THỬ v0.4 ĐẠT'.
 begin;
+-- Từ v1.3 báo giá phải duyệt mới gửi khách / chốt / lập hợp đồng. Bộ này kiểm nghiệp vụ cũ nên tạm tắt
+-- chốt chặn duyệt trong giao dịch thử (rollback ở cuối). Phần duyệt được kiểm riêng ở kiem-thu-v130.sql.
+alter table public.quotes disable trigger quotes_check_approval;
+-- Từ v1.4 hợp đồng lập nháp → duyệt → "Khách đã ký" mới tạo đơn / trừ kho. Bộ này kiểm nghiệp vụ ký HĐ nên
+-- tạm tắt chốt chặn duyệt hợp đồng và gọi contract_sign ngay sau contract_create. Phần duyệt HĐ: kiem-thu-v140.sql.
+alter table public.contracts disable trigger contracts_check_approval;
 
 insert into public.branches(id, code, name) values ('10000000-0000-0000-0000-0000000000c1', 'TC1', 'Test CN C1');
 insert into auth.users(id, email) values
@@ -44,8 +50,8 @@ begin
   q3 := public.quote_save('{"customer_id":"30000000-0000-0000-0000-0000000000c2","items":[
     {"product_id":"20000000-0000-0000-0000-0000000000c1","qty":20,"price":2500000}]}');
 
-  r := public.contract_create(jsonb_build_object('quote_id', q1->>'id', 'sign_date', '2027-01-10',
-         'assignee_id', '00000000-0000-0000-0000-0000000000c3'));
+  r := public.contract_sign((public.contract_create(jsonb_build_object('quote_id', q1->>'id', 'sign_date', '2027-01-10',
+         'assignee_id', '00000000-0000-0000-0000-0000000000c3'))->>'id')::uuid);
   if (r->>'value')::numeric <> 44000000 then raise exception 'LỖI KIỂM THỬ: giá trị HĐ sai %', r; end if;
   select * into o from public.order_summary where code = r->>'order_code';
   if o.total <> 44000000 or o.debt <> 44000000 then raise exception 'LỖI KIỂM THỬ: đơn theo HĐ sai tổng/công nợ'; end if;
@@ -80,7 +86,7 @@ begin
   if not ok then raise exception 'LỖI KIỂM THỬ: lập 2 HĐ cho 1 báo giá'; end if;
   -- Không đủ tồn kho bị chặn, và không để lại đơn / trừ kho
   ok := false;
-  begin perform public.contract_create(jsonb_build_object('quote_id', q3->>'id'));
+  begin perform public.contract_sign((public.contract_create(jsonb_build_object('quote_id', q3->>'id'))->>'id')::uuid);
   exception when others then ok := true; end;
   if not ok then raise exception 'LỖI KIỂM THỬ: ký HĐ vượt tồn không bị chặn'; end if;
   if coalesce((select qty from public.stock_levels where product_id = '20000000-0000-0000-0000-0000000000c1' and branch_id = '10000000-0000-0000-0000-0000000000c1'), 0) <> 2 then
@@ -186,7 +192,7 @@ do $$
 declare q jsonb; r jsonb;
 begin
   q := public.quote_save('{"customer_id":"30000000-0000-0000-0000-0000000000c2","items":[{"description":"Sửa chữa","qty":1,"price":1000000}]}');
-  r := public.contract_create(jsonb_build_object('quote_id', q->>'id', 'accept_date', '2027-01-01'));
+  r := public.contract_sign((public.contract_create(jsonb_build_object('quote_id', q->>'id', 'accept_date', '2027-01-01'))->>'id')::uuid);
   -- Bán hàng không phải người được giao nên RLS ẩn lịch: kiểm số lần bằng quyền quản trị bên dưới
 end $$;
 reset role;

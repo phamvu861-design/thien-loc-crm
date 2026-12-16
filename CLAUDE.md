@@ -6,6 +6,7 @@
 
 ## Dự án là gì
 **Thiên Lộc CRM**: công ty Thiên Lộc lắp đặt điện năng lượng mặt trời. Hiện dùng 1 chi nhánh.
+Từ v1.9.0 dùng chung bộ mã với T&T CRM (repo `phamvu861-design/tt-crm`); thông tin công ty in trên chứng từ ở `src/lib/congTy.js`.
 Webapp quản lý bán hàng (đơn hàng, thu tiền, công nợ, kho, nhân sự, chi nhánh).
 - Giao diện: React 19 + Vite, JavaScript thuần (không TypeScript), thư mục `src/`.
 - Dữ liệu và nghiệp vụ: Supabase (PostgreSQL), thư mục `supabase/migrations/`.
