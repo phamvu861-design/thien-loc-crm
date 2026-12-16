@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { THUE_SUAT, tinhVat, nhanThue } from '../lib/vat'
+import { THUE_SUAT, tinhVat } from '../lib/vat'
 import { rpc, select } from '../lib/api'
 import { money, today, addDays } from '../lib/format'
 import { useLoad, Field, Modal, ActionButton } from '../components/ui'
@@ -14,7 +14,7 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
     id: value.id, title: value.title || '', capacity_kwp: value.capacity_kwp ?? '',
     quote_date: qd, valid_until: value.valid_until || addDays(qd, 15),
     discount: value.discount ?? 0, note: value.note || '',
-    vat_mode: value.vat_mode || 'included',
+    vat_mode: value.id ? value.vat_mode || 'included' : 'excluded',
     vat_rate: value.vat_mode === 'excluded' ? Number(value.vat_rate) : 8,
   })
   const [reason, setReason] = useState('')
@@ -48,10 +48,12 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
   const rates = THUE_SUAT.includes(Number(f.vat_rate)) ? THUE_SUAT : [...THUE_SUAT, Number(f.vat_rate)]
 
   // Đổi cách ghi VAT: hỏi có quy đổi đơn giá các dòng để tổng khách trả giữ nguyên không
-  function doiCachVat(mode) {
-    const rate = Number(f.vat_rate)
+  // Ô VAT: 'gom' = đơn giá đã gồm VAT (không tách dòng), hoặc thuế suất 0 / 8 / 10 (đơn giá chưa VAT, có dòng VAT)
+  function chonVat(val) {
+    const mode = val === 'gom' ? 'included' : 'excluded'
+    const rate = mode === 'excluded' ? Number(val) : Number(f.vat_rate)
     const he = 1 + rate / 100
-    setF({ ...f, vat_mode: mode })
+    setF({ ...f, vat_mode: mode, vat_rate: rate })
     if (mode === f.vat_mode || !rate || !items.some((i) => Number(i.price) > 0)) return
     const hoi = mode === 'excluded'
       ? `Quy đổi đơn giá các dòng về giá CHƯA VAT (chia ${he.toLocaleString('vi-VN')}) để tổng khách trả giữ nguyên?\n\nBấm Cancel nếu đơn giá đang nhập đã là giá chưa VAT.`
@@ -122,19 +124,6 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
           </select></Field>}
       </div>
 
-      <div className="form-grid">
-        <Field label="Cách ghi VAT">
-          <select value={f.vat_mode} onChange={(e) => doiCachVat(e.target.value)}>
-            <option value="included">Đơn giá đã gồm VAT (không tách thuế)</option>
-            <option value="excluded">Đơn giá chưa gồm VAT, tách riêng tiền thuế (khách công ty khấu trừ)</option>
-          </select>
-        </Field>
-        {v.tach && <Field label="Thuế suất VAT">
-          <select value={f.vat_rate} onChange={set('vat_rate')}>
-            {rates.map((r) => <option key={r} value={r}>{r}%</option>)}
-          </select>
-        </Field>}
-      </div>
       <h4>Hạng mục <span className="muted small">({v.tach ? 'đơn giá CHƯA gồm VAT' : 'đơn giá đã gồm VAT'})</span></h4>
       {items.length === 0 ? <p className="muted">Chưa có dòng nào.</p> : (
         <div className="table-wrap"><table>
@@ -175,10 +164,16 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
         <Field label="Ghi chú in trên báo giá" wide><textarea rows="3" value={f.note} onChange={set('note')} /></Field>
       </div>
       <div className="totals">
-        <div>Tiền hàng{v.tach ? ' (chưa VAT)' : ''}: <b>{money(subtotal)}</b></div>
+        <div>Tổng tiền{v.tach ? ' (chưa VAT)' : ''}: <b>{money(subtotal)}</b></div>
         {v.tach && v.disc > 0 && <div>Chiết khấu: <b>− {money(v.disc)}</b> · Trước thuế: <b>{money(v.truocThue)}</b></div>}
-        {v.tach && <div>{nhanThue(v.rate)}: <b>{money(v.vat)}</b></div>}
-        <div>Tổng cộng (gồm VAT): <b>{money(total)}</b></div>
+        <div className="vat-chon">VAT{' '}
+          <select value={v.tach ? String(v.rate) : 'gom'} onChange={(e) => chonVat(e.target.value)}>
+            {rates.map((r) => <option key={r} value={String(r)}>{r}%</option>)}
+            <option value="gom">Đã gồm trong đơn giá</option>
+          </select>
+          {v.tach && <>: <b>{money(v.vat)}</b></>}
+        </div>
+        <div>TỔNG (gồm VAT): <b>{money(total)}</b></div>
         {revise && total !== Number(value.total) && <div className="muted">Trước điều chỉnh: {money(value.total)} · chênh {total > Number(value.total) ? '+' : ''}{money(total - Number(value.total))}</div>}
       </div>
     </Modal>

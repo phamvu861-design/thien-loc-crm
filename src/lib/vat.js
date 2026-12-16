@@ -2,7 +2,7 @@
 //   included = đơn giá đã gồm VAT (mặc định, như cũ)
 //   excluded = đơn giá CHƯA gồm VAT: thuế = (tiền hàng − chiết khấu) × thuế suất, cộng vào tổng.
 // Số tiền thật do database tính (quote_save); hàm này chỉ để hiển thị / xem trước.
-export const THUE_SUAT = [8, 10, 0]
+export const THUE_SUAT = [0, 8, 10]
 
 export function tinhVat(subtotal, discount, mode, rate) {
   const sub = Number(subtotal || 0)

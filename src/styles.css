@@ -54,6 +54,7 @@ main { padding: 24px; min-width: 0; }
 .bar { background: #eef2f8; border-radius: 4px; height: 12px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--primary); }
 .totals { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: flex-end; }
+.modal .totals .vat-chon select, .totals .vat-chon select { width: auto; max-width: 13em; display: inline-block; padding: 2px 6px; }
 
 .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
