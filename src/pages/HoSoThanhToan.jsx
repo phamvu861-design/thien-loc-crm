@@ -20,13 +20,14 @@ export default function HoSoThanhToan({ k, onChanged }) {
   const reload = () => { setVer((v) => v + 1); onChanged?.() }
   const tienOk = MONEY_ROLES.includes(me.role)
   const data = useLoad(async () => {
-    const [dots, giao, bbnt, items] = await Promise.all([
+    const [dots, giao, bbnt, items, bg] = await Promise.all([
       tienOk ? select('contract_stages', '*', (x) => x.eq('contract_id', k.id).order('stage_no')) : Promise.resolve([]),
       select('deliveries', '*, delivery_items(id, quote_item_id, qty, serials)', (x) => x.eq('contract_id', k.id).order('delivery_date').order('created_at')),
       select('acceptances', '*', (x) => x.eq('contract_id', k.id).maybeSingle()),
       select('quote_items', 'id, description, unit, qty, product_id', (x) => x.eq('quote_id', k.quote_id).order('sort')),
+      select('quotes', 'vat_mode, vat_rate', (x) => x.eq('id', k.quote_id).maybeSingle()),
     ])
-    return { dots, giao, bbnt, items }
+    return { dots, giao, bbnt, items, bg }
   }, [k.id, ver, tienOk])
   const [lapGiao, setLapGiao] = useState(false)
   const [serial, setSerial] = useState(null)
@@ -104,7 +105,7 @@ export default function HoSoThanhToan({ k, onChanged }) {
       {lapGiao && d && <LapPhieuGiao k={k} items={d.items} giao={d.giao} onClose={() => setLapGiao(false)} onSaved={() => { setLapGiao(false); reload() }} />}
       {serial && d && <GhiSerial g={serial} items={d.items} onClose={() => setSerial(null)} onSaved={() => { setSerial(null); reload() }} />}
       {suaBB && d && <BienBan k={k} b={d.bbnt} onClose={() => setSuaBB(false)} onSaved={() => { setSuaBB(false); reload() }} />}
-      {vat && <GhiHoaDon k={k} s={vat} onClose={() => setVat(null)} onSaved={() => { setVat(null); reload() }} />}
+      {vat && <GhiHoaDon k={k} s={vat} bg={d?.bg} onClose={() => setVat(null)} onSaved={() => { setVat(null); reload() }} />}
       {inHS && d && <ChonInHoSo k={k} s={inHS} d={d} onClose={() => setInHS(null)} />}
     </div>
   )
@@ -196,8 +197,9 @@ function BienBan({ k, b, onClose, onSaved }) {
   )
 }
 
-function GhiHoaDon({ k, s, onClose, onSaved }) {
-  const [f, setF] = useState({ vat_rate: s.vat_rate ?? 10, invoice_no: s.invoice_no || '', invoice_date: s.invoice_date || '', note: '' })
+function GhiHoaDon({ k, s, bg, onClose, onSaved }) {
+  // Chưa có hóa đơn: thuế suất mặc định theo báo giá (v1.10, nếu báo giá tách VAT), không thì 10%
+  const [f, setF] = useState({ vat_rate: s.vat_rate ?? (bg?.vat_mode === 'excluded' ? Number(bg.vat_rate) : 10), invoice_no: s.invoice_no || '', invoice_date: s.invoice_date || '', note: '' })
   const [file, setFile] = useState(null)
   const v = tachVat(s.amount, f.vat_rate)
   return (
@@ -218,7 +220,7 @@ function GhiHoaDon({ k, s, onClose, onSaved }) {
       <div className="form-grid">
         <Field label="Thuế suất VAT">
           <select value={f.vat_rate} onChange={(e) => setF({ ...f, vat_rate: e.target.value })}>
-            {[10, 8, 5, 0].map((r) => <option key={r} value={r}>{r}%</option>)}
+            {[...new Set([10, 8, 5, 0, Number(f.vat_rate)])].map((r) => <option key={r} value={r}>{r}%</option>)}
           </select>
         </Field>
         <Field label="Số hóa đơn"><input value={f.invoice_no} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} /></Field>

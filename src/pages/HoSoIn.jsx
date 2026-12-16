@@ -5,7 +5,8 @@ import { CONG_TY } from '../lib/congTy'
 import { thongTinHe, ngayChu } from '../lib/hopDong'
 import { KHACH_COT, useDocTitle, PrintToolbar } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
-import { QuocHieu, MauCongTy, MauCaNhan, PhuLuc } from './HopDongIn'
+import { QuocHieu, MauCongTy, MauCaNhan, PhuLuc, vatHopDong } from './HopDongIn'
+import { nhanThue } from '../lib/vat'
 
 export const GIAY_TO = [
   ['hd', 'Hợp đồng'],
@@ -27,7 +28,7 @@ export default function HoSoIn({ param }) {
   const dot = Number(dotStr) || 0
   const ds = (dsStr || 'hd').split(',')
   const q = useLoad(async () => {
-    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, discount, total)',
+    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
       (x) => x.eq('id', id).maybeSingle())
     if (!k) throw new Error('Không tìm thấy hợp đồng hoặc bạn không có quyền xem.')
     const [items, giao, bbnt, dots] = await Promise.all([
@@ -201,6 +202,7 @@ function DeNghiThanhToan({ d, s }) {
       <table className="doc-table">
         <tbody>
           <tr><td>Tổng giá trị hợp đồng (đã gồm VAT)</td><td className="right">{money(d.value)}</td></tr>
+          {vatHopDong(d).tach && <tr><td className="muted">&nbsp;&nbsp;trong đó: trước thuế {money(vatHopDong(d).truocThue)} · {nhanThue(vatHopDong(d).rate)}</td><td className="right muted">{money(vatHopDong(d).vat)}</td></tr>}
           <tr><td>Số tiền {s.label} ({num(s.percent)}%)</td><td className="right">{money(s.amount)}</td></tr>
           <tr><td>Bên A đã thanh toán đến nay</td><td className="right">{money(s.order_paid)}</td></tr>
           <tr className="sum"><td><b>SỐ TIỀN ĐỀ NGHỊ THANH TOÁN ĐỢT NÀY</b></td><td className="right"><b>{money(deNghi)}</b></td></tr>
@@ -231,7 +233,8 @@ export function tachVat(tong, rate) {
 }
 function HoaDonVat({ d, s, url }) {
   const c = d.customers || {}
-  const v = tachVat(s.amount, s.vat_rate)
+  // Chưa lập hóa đơn: thuế suất theo báo giá (nếu báo giá tách VAT), không thì 10%
+  const v = tachVat(s.amount, s.vat_rate ?? (vatHopDong(d).tach ? vatHopDong(d).rate : 10))
   const laAnh = url && /\.(jpe?g|png|webp)(\?|$)/i.test(s.invoice_file || '')
   return (
     <section className="hd-body">

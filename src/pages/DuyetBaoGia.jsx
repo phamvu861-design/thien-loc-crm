@@ -37,7 +37,7 @@ export default function DuyetBaoGia() {
 
 function DuyetBG({ me, loc, boLoc, laNguoiDuyet, ver, setVer }) {
   const list = useLoad(async () => {
-    const qs = await select('quotes', 'id, code, title, total, subtotal, discount, status, approval, submitted_at, reviewed_at, review_note, customer_id, created_by, '
+    const qs = await select('quotes', 'id, code, title, total, subtotal, discount, vat_mode, vat_rate, vat_amount, status, approval, submitted_at, reviewed_at, review_note, customer_id, created_by, '
       + 'customers(code, name), creator:profiles!created_by(full_name), reviewer:profiles!reviewed_by(full_name)',
     (x) => {
       let y = x.eq('approval', loc)
@@ -48,8 +48,11 @@ function DuyetBG({ me, loc, boLoc, laNguoiDuyet, ver, setVer }) {
     // Cảnh báo cho người duyệt: dòng có đơn giá thấp hơn giá bán trong danh mục
     const items = await select('quote_items', 'quote_id, price, products(price)', (x) => x.in('quote_id', qs.map((q) => q.id)).not('product_id', 'is', null))
     return qs.map((q) => {
-      const thap = items.filter((i) => i.quote_id === q.id && i.products && Number(i.price) < Number(i.products.price))
-      const giamMax = thap.reduce((m, i) => Math.max(m, 1 - Number(i.price) / Number(i.products.price)), 0)
+      // Giá danh mục đã gồm VAT: báo giá tách VAT thì so đơn giá × (1 + thuế suất)
+      const he = q.vat_mode === 'excluded' ? 1 + Number(q.vat_rate) / 100 : 1
+      const gia = (i) => Math.round(Number(i.price) * he)
+      const thap = items.filter((i) => i.quote_id === q.id && i.products && gia(i) < Number(i.products.price))
+      const giamMax = thap.reduce((m, i) => Math.max(m, 1 - gia(i) / Number(i.products.price)), 0)
       return { ...q, thap: thap.length, giamMax, ckPct: q.subtotal > 0 ? Number(q.discount) / Number(q.subtotal) : 0 }
     })
   }, [loc, ver, me.id])
@@ -65,7 +68,8 @@ function DuyetBG({ me, loc, boLoc, laNguoiDuyet, ver, setVer }) {
           {r.title && <div className="muted small">{r.title}</div>}</> },
         { key: 'nguoi', label: 'Người lập', render: (r) => <>{r.creator?.full_name}<div className="muted small">
           {loc === 'pending' ? 'Gửi ' + dateTime(r.submitted_at) : <>{dateTime(r.reviewed_at)}{r.reviewer && ' · ' + r.reviewer.full_name}</>}</div></> },
-        { key: 'total', label: 'Tổng (gồm VAT)', align: 'right', render: (r) => money(r.total) },
+        { key: 'total', label: 'Tổng (gồm VAT)', align: 'right', render: (r) => <>{money(r.total)}
+          {r.vat_mode === 'excluded' && <div className="muted small">gồm thuế GTGT {Number(r.vat_rate)}%: {money(r.vat_amount)}</div>}</> },
         { key: 'canh', label: 'Lưu ý giá', render: (r) => <>
           {r.discount > 0 && <div className="small">Chiết khấu {money(r.discount)} ({(r.ckPct * 100).toFixed(1)}%)</div>}
           {r.thap > 0 && <div className="small debt-text">⚠ {r.thap} dòng thấp hơn giá bán (thấp nhất −{(r.giamMax * 100).toFixed(1)}%)</div>}

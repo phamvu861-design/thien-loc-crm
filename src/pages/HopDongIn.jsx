@@ -5,14 +5,34 @@ import { CONG_TY } from '../lib/congTy'
 import { chiaDot, thongTinHe, ngayChu } from '../lib/hopDong'
 import { KHACH_COT, useDocTitle, PrintToolbar } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
+import { vatBaoGia, nhanThue } from '../lib/vat'
 
 const CHAM = '……………………………'
 const chu = (n) => docSoTien(n).replace(/^./, (x) => x.toLowerCase())
 
+// v1.10: VAT của hợp đồng theo báo giá đã chọn. Giá trị HĐ (d.value) luôn là tổng đã gồm VAT.
+export function vatHopDong(d) {
+  const v = vatBaoGia(d.quotes)
+  return { ...v, total: Number(d.value), truocThue: Number(d.value) - v.vat }
+}
+
+// Dòng ghi giá trị trước thuế + thuế (chỉ khi báo giá tách VAT)
+function TachVat({ d, don = 'VNĐ' }) {
+  const v = vatHopDong(d)
+  if (!v.tach) return null
+  return (
+    <ul className="hd-list dash">
+      <li>Giá trị hợp đồng trước thuế: <b>{num(v.truocThue)} {don}</b> (<i>bằng chữ: {chu(v.truocThue)}</i>).</li>
+      <li>{nhanThue(v.rate)}: <b>{num(v.vat)} {don}</b> (<i>bằng chữ: {chu(v.vat)}</i>).</li>
+      <li>Tổng giá trị hợp đồng (đã gồm VAT): <b>{num(v.total)} {don}</b>.</li>
+    </ul>
+  )
+}
+
 // Trang in hợp đồng theo mẫu (khách công ty / khách cá nhân), lấy thông tin khách + báo giá đã chọn.
 export default function HopDongIn({ id }) {
   const q = useLoad(async () => {
-    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, discount, total)',
+    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
       (x) => x.eq('id', id).maybeSingle())
     if (!k) throw new Error('Không tìm thấy hợp đồng hoặc bạn không có quyền xem.')
     const items = await select('quote_items', 'id, description, unit, qty, price, amount, warranty_months', (x) => x.eq('quote_id', k.quote_id).order('sort'))
@@ -155,8 +175,9 @@ export function MauCongTy({ d }) {
         <h4>Điều 4. Giá trị hợp đồng, tạm ứng và phương thức thanh toán</h4>
         <p><b>4.1 Giá trị hợp đồng:</b> Tổng giá trị hợp đồng Bên A phải thanh toán cho Bên B là: <b>{num(d.value)} VNĐ</b>
           {' '}(<i>Bằng chữ: {chu(d.value)}</i>). <b><i>(Có đính kèm theo bảng báo giá chi tiết)</i></b></p>
+        <TachVat d={d} />
         <ul className="hd-list dash">
-          <li>Giá trên bao gồm thuế giá trị gia tăng (VAT).</li>
+          <li>Giá trên bao gồm thuế giá trị gia tăng (VAT){vatHopDong(d).tach && ' ' + vatHopDong(d).rate + '%'}.</li>
           <li>Giá trên có giá trị trong vòng 01 tháng kể từ ngày ký hợp đồng. Sau thời gian này, nếu Bên B chưa nhận được tạm ứng để đảm bảo thực hiện hợp đồng, giá trị hợp đồng sẽ được tính lại theo bảng giá niêm yết của Bên B vào thời điểm đó.</li>
         </ul>
         <p><b>4.2 Tạm ứng và thanh toán:</b></p>
@@ -313,7 +334,8 @@ export function MauCaNhan({ d }) {
 
       <h4>ĐIỀU 3: GIÁ TRỊ HỢP ĐỒNG VÀ PHƯƠNG THỨC THANH TOÁN</h4>
       <p><b>3.1 Giá trị hợp đồng</b></p>
-      <p>+ Tổng giá trị của Hợp đồng là: <b>{num(d.value)} đồng</b><br />(Bằng chữ: <i>{docSoTien(d.value)}</i>)</p>
+      <p>+ Tổng giá trị của Hợp đồng là: <b>{num(d.value)} đồng</b>{vatHopDong(d).tach ? ' (đã bao gồm thuế GTGT)' : ''}<br />(Bằng chữ: <i>{docSoTien(d.value)}</i>)</p>
+      <TachVat d={d} don="đồng" />
       <p>+ Chi tiết:</p>
       <table className="doc-table">
         <thead><tr><th>Stt</th><th>Nội dung</th><th>Đvt</th><th className="right">Số lượng</th><th>Ghi chú</th></tr></thead>
@@ -411,6 +433,7 @@ export function MauCaNhan({ d }) {
 export function PhuLuc({ d }) {
   const sub = d.items.reduce((s, i) => s + Number(i.amount || 0), 0)
   const disc = Number(d.quotes?.discount || 0)
+  const v = vatHopDong(d)
   return (
     <section className="hd-body">
       <h2 className="hd-title">PHỤ LỤC HỢP ĐỒNG</h2>
@@ -423,9 +446,13 @@ export function PhuLuc({ d }) {
               <td className="right">{money(it.price)}</td><td className="right">{money(it.amount)}</td>
               <td className="c">{it.warranty_months > 0 ? (it.warranty_months % 12 === 0 ? it.warranty_months / 12 + ' năm' : it.warranty_months + ' tháng') : ''}</td></tr>
           ))}
-          {disc > 0 && <>
-            <tr className="sum"><td colSpan="5" className="right">Cộng</td><td className="right">{money(sub)}</td><td></td></tr>
-            <tr className="sum"><td colSpan="5" className="right">Chiết khấu</td><td className="right">−{money(disc)}</td><td></td></tr>
+          {(disc > 0 || v.tach) &&
+            <tr className="sum"><td colSpan="5" className="right">Cộng{v.tach && ' (chưa VAT)'}</td><td className="right">{money(sub)}</td><td></td></tr>}
+          {disc > 0 &&
+            <tr className="sum"><td colSpan="5" className="right">Chiết khấu</td><td className="right">−{money(disc)}</td><td></td></tr>}
+          {v.tach && <>
+            {disc > 0 && <tr className="sum"><td colSpan="5" className="right">Giá trị trước thuế</td><td className="right">{money(v.truocThue)}</td><td></td></tr>}
+            <tr className="sum"><td colSpan="5" className="right">{nhanThue(v.rate)}</td><td className="right">{money(v.vat)}</td><td></td></tr>
           </>}
           <tr className="sum"><td colSpan="5" className="right"><b>TỔNG GIÁ TRỊ HỢP ĐỒNG (đã gồm VAT)</b></td><td className="right"><b>{money(d.value)}</b></td><td></td></tr>
         </tbody>

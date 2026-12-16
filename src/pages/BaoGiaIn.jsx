@@ -9,6 +9,7 @@ import { signedUrl, ROOF_LABEL } from './KhaoSat'
 import { tenHuong } from '../lib/nangLuong'
 import { taiBangTinh, soLieuKhach, tinhTheoBaoGia, BangKetQua, GhiChuTinh, HoanVon } from './BangTinhHieuQua'
 import { tongHop } from '../lib/banVe'
+import { vatBaoGia, nhanThue } from '../lib/vat'
 
 // Trang in báo giá khổ A4. Bấm "In / Lưu PDF" rồi chọn "Lưu dưới dạng PDF" trong hộp thoại in.
 // #/bao-gia/<id>~<n> = bản cũ trước lần điều chỉnh thứ n (v1.9)
@@ -25,7 +26,8 @@ export default function BaoGiaIn({ id: param }) {
       const sp = ids.length ? await select('products', 'id, ' + SP, (x) => x.in('id', ids)) : []
       const byId = new Map(sp.map((p) => [p.id, p]))
       const items = rev.snapshot.items.map((i) => ({ ...i, products: byId.get(i.product_id) || null }))
-      quote = { ...quote, ...rev.snapshot.quote, customers: quote.customers, profiles: quote.profiles, reviewer: quote.reviewer }
+      // Bản cũ lưu trước v1.10 không có cách ghi VAT → coi là giá đã gồm VAT
+      quote = { ...quote, vat_mode: 'included', vat_rate: 0, vat_amount: 0, ...rev.snapshot.quote, customers: quote.customers, profiles: quote.profiles, reviewer: quote.reviewer }
       return { ...quote, items, ks: null, banCu: rev }
     }
     const items = await select('quote_items', '*, products(' + SP + ')', (x) => x.eq('quote_id', id).order('sort'))
@@ -48,6 +50,7 @@ export default function BaoGiaIn({ id: param }) {
   if (!d) return <div className="center"><Status loading={q.loading} error={q.error} /></div>
   const c = d.customers || {}
   const showWarranty = d.items.some((i) => i.warranty_months > 0)
+  const vat = vatBaoGia(d)
   const thietBi = thietBiChinh(d.items)
   const chuaDuyet = d.approval !== 'approved'
   const dau = d.banCu ? <div className="wm-chua-duyet" aria-hidden="true">BẢN CŨ</div>
@@ -91,9 +94,14 @@ export default function BaoGiaIn({ id: param }) {
                 <td className="right">{money(it.amount)}</td>{showWarranty && <td className="c">{warranty(it.warranty_months)}</td>}
               </tr>
             ))}
-            {Number(d.discount) > 0 && <>
-              <tr><td colSpan={5} className="right">Cộng tiền hàng</td><td className="right">{money(d.subtotal)}</td>{showWarranty && <td />}</tr>
-              <tr><td colSpan={5} className="right">Chiết khấu</td><td className="right">− {money(d.discount)}</td>{showWarranty && <td />}</tr>
+            {(Number(d.discount) > 0 || vat.tach) &&
+              <tr><td colSpan={5} className="right">Cộng tiền hàng{vat.tach && ' (chưa VAT)'}</td><td className="right">{money(d.subtotal)}</td>{showWarranty && <td />}</tr>}
+            {Number(d.discount) > 0 &&
+              <tr><td colSpan={5} className="right">Chiết khấu</td><td className="right">− {money(d.discount)}</td>{showWarranty && <td />}</tr>}
+            {vat.tach && <>
+              {Number(d.discount) > 0 &&
+                <tr><td colSpan={5} className="right">Giá trị trước thuế</td><td className="right">{money(vat.truocThue)}</td>{showWarranty && <td />}</tr>}
+              <tr><td colSpan={5} className="right">{nhanThue(vat.rate)}</td><td className="right">{money(vat.vat)}</td>{showWarranty && <td />}</tr>
             </>}
             <tr className="sum"><td colSpan={5} className="right"><b>TỔNG CỘNG (đã bao gồm thuế VAT)</b></td><td className="right"><b>{money(d.total)}</b></td>{showWarranty && <td />}</tr>
           </tbody>
@@ -102,7 +110,7 @@ export default function BaoGiaIn({ id: param }) {
 
         {d.note && <div className="doc-note"><b>Ghi chú:</b><div style={{ whiteSpace: 'pre-wrap' }}>{d.note}</div></div>}
         <ul className="doc-terms">
-          <li>Đơn giá trên đã bao gồm thuế VAT.</li>
+          <li>{vat.tach ? 'Đơn giá trên chưa bao gồm thuế VAT; thuế GTGT ' + num(vat.rate) + '% được tính riêng ở dòng thuế.' : 'Đơn giá trên đã bao gồm thuế VAT.'}</li>
           {d.valid_until && <li>Báo giá có hiệu lực đến hết ngày {date(d.valid_until)}.</li>}
         </ul>
 

@@ -14,7 +14,7 @@ export default function DonHangIn({ id }) {
     const [items, pays, hd] = await Promise.all([
       select('order_items', 'id, qty, price, amount, description, products(name, unit, brand, model, origin, specs)', (x) => x.eq('order_id', id).order('id')),
       select('payments', 'code, paid_on, method, amount', (x) => x.eq('order_id', id).order('paid_on')),
-      select('contracts', 'code, sign_date', (x) => x.eq('order_id', id).limit(1)),
+      select('contracts', 'code, sign_date, quotes(vat_mode, vat_rate)', (x) => x.eq('order_id', id).limit(1)),
     ])
     return { ...order, items, pays, contract: hd[0] }
   }, [id])
@@ -24,6 +24,9 @@ export default function DonHangIn({ id }) {
   if (!d) return <div className="center"><Status loading={q.loading} error={q.error} /></div>
   const c = d.customers || {}
   const nguoiLap = d.creator?.full_name || d.seller?.full_name
+  // v1.10: tiền thuế GTGT tách riêng (đơn theo HĐ có báo giá chưa gồm VAT) = tổng − (tiền hàng − chiết khấu)
+  const thue = Number(d.total) - (Number(d.subtotal) - Number(d.discount))
+  const thueSuat = d.contract?.quotes?.vat_mode === 'excluded' ? Number(d.contract.quotes.vat_rate) : null
 
   return (
     <div className="print-page">
@@ -62,10 +65,12 @@ export default function DonHangIn({ id }) {
                 </tr>
               )
             })}
-            {Number(d.discount) > 0 && <>
-              <tr><td colSpan={5} className="right">Cộng tiền hàng</td><td className="right">{money(d.subtotal)}</td></tr>
-              <tr><td colSpan={5} className="right">Chiết khấu</td><td className="right">− {money(d.discount)}</td></tr>
-            </>}
+            {(Number(d.discount) > 0 || thue > 0) &&
+              <tr><td colSpan={5} className="right">Cộng tiền hàng{thue > 0 && ' (chưa VAT)'}</td><td className="right">{money(d.subtotal)}</td></tr>}
+            {Number(d.discount) > 0 &&
+              <tr><td colSpan={5} className="right">Chiết khấu</td><td className="right">− {money(d.discount)}</td></tr>}
+            {thue > 0 &&
+              <tr><td colSpan={5} className="right">Thuế GTGT{thueSuat != null && ' ' + num(thueSuat) + '%'}</td><td className="right">{money(thue)}</td></tr>}
             <tr className="sum"><td colSpan={5} className="right"><b>TỔNG CỘNG</b></td><td className="right"><b>{money(d.total)}</b></td></tr>
           </tbody>
         </table>

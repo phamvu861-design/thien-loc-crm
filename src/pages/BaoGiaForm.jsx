@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { THUE_SUAT, tinhVat, nhanThue } from '../lib/vat'
 import { rpc, select } from '../lib/api'
 import { money, today, addDays } from '../lib/format'
 import { useLoad, Field, Modal, ActionButton } from '../components/ui'
 import { specLine } from './SanPham'
 import ChonSanPham from '../components/ChonSanPham'
 
-// Form lập / sửa báo giá. Đơn giá nhập vào ĐÃ GỒM VAT.
+// Form lập / sửa báo giá. v1.10: chọn đơn giá đã gồm VAT (mặc định) hoặc chưa gồm VAT (tách thuế).
 // revise = Quản trị điều chỉnh báo giá đã chốt / đã ký HĐ (v1.9): bắt buộc lý do, giữ id dòng cũ, gọi quote_admin_revise.
 export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }) {
   const qd = value.quote_date || today()
@@ -13,6 +14,8 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
     id: value.id, title: value.title || '', capacity_kwp: value.capacity_kwp ?? '',
     quote_date: qd, valid_until: value.valid_until || addDays(qd, 15),
     discount: value.discount ?? 0, note: value.note || '',
+    vat_mode: value.vat_mode || 'included',
+    vat_rate: value.vat_mode === 'excluded' ? Number(value.vat_rate) : 8,
   })
   const [reason, setReason] = useState('')
   const [items, setItems] = useState((value.items || []).map((i) => ({
@@ -33,12 +36,29 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
   function addProduct(pid) {
     const p = products.data?.find((x) => x.id === pid)
     if (!p) return
-    setItems([...items, { product_id: p.id, description: p.name, unit: p.unit, qty: 1, price: Number(p.price), warranty_months: p.warranty_months || 0, spec_line: specLine(p) }])
+    // Giá danh mục đã gồm VAT: báo giá tách VAT thì quy về giá chưa VAT
+    const gia = f.vat_mode === 'excluded' ? Math.round(Number(p.price) / (1 + Number(f.vat_rate || 0) / 100)) : Number(p.price)
+    setItems([...items, { product_id: p.id, description: p.name, unit: p.unit, qty: 1, price: gia, warranty_months: p.warranty_months || 0, spec_line: specLine(p) }])
   }
   const addFree = () => setItems([...items, { product_id: '', description: 'Công lắp đặt', unit: 'gói', qty: 1, price: 0, warranty_months: 0, spec_line: '' }])
 
   const subtotal = items.reduce((s, it) => s + Math.round(Number(it.qty || 0) * Number(it.price || 0)), 0)
-  const total = subtotal - Number(f.discount || 0)
+  const v = tinhVat(subtotal, f.discount, f.vat_mode, f.vat_rate)
+  const total = v.total
+  const rates = THUE_SUAT.includes(Number(f.vat_rate)) ? THUE_SUAT : [...THUE_SUAT, Number(f.vat_rate)]
+
+  // Đổi cách ghi VAT: hỏi có quy đổi đơn giá các dòng để tổng khách trả giữ nguyên không
+  function doiCachVat(mode) {
+    const rate = Number(f.vat_rate)
+    const he = 1 + rate / 100
+    setF({ ...f, vat_mode: mode })
+    if (mode === f.vat_mode || !rate || !items.some((i) => Number(i.price) > 0)) return
+    const hoi = mode === 'excluded'
+      ? `Quy đổi đơn giá các dòng về giá CHƯA VAT (chia ${he.toLocaleString('vi-VN')}) để tổng khách trả giữ nguyên?\n\nBấm Cancel nếu đơn giá đang nhập đã là giá chưa VAT.`
+      : `Quy đổi đơn giá các dòng về giá ĐÃ GỒM VAT (nhân ${he.toLocaleString('vi-VN')}) để tổng khách trả giữ nguyên?\n\nBấm Cancel nếu đơn giá đang nhập đã là giá gồm VAT.`
+    if (!confirm(hoi)) return
+    setItems(items.map((i) => ({ ...i, price: Math.round(mode === 'excluded' ? Number(i.price) / he : Number(i.price) * he) })))
+  }
 
   async function save() {
     if (!items.length) throw new Error('Báo giá chưa có dòng nào.')
@@ -49,6 +69,7 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
           id: f.id, reason: reason.trim(), title: f.title, note: f.note,
           capacity_kwp: f.capacity_kwp === '' ? null : Number(f.capacity_kwp),
           discount: Number(f.discount || 0),
+          vat_mode: f.vat_mode, vat_rate: Number(f.vat_rate),
           items: items.map((i) => ({
             id: i.id || null, product_id: i.product_id || null, description: i.description, unit: i.unit,
             qty: Number(i.qty), price: Number(i.price), warranty_months: Number(i.warranty_months || 0),
@@ -64,6 +85,7 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
         ...f, customer_id: customer.id,
         capacity_kwp: f.capacity_kwp === '' ? null : Number(f.capacity_kwp),
         discount: Number(f.discount || 0),
+        vat_rate: Number(f.vat_rate),
         items: items.map((i) => ({
           product_id: i.product_id || null, description: i.description, unit: i.unit,
           qty: Number(i.qty), price: Number(i.price), warranty_months: Number(i.warranty_months || 0),
@@ -100,7 +122,20 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
           </select></Field>}
       </div>
 
-      <h4>Hạng mục <span className="muted small">(đơn giá đã gồm VAT)</span></h4>
+      <div className="form-grid">
+        <Field label="Cách ghi VAT">
+          <select value={f.vat_mode} onChange={(e) => doiCachVat(e.target.value)}>
+            <option value="included">Đơn giá đã gồm VAT (không tách thuế)</option>
+            <option value="excluded">Đơn giá chưa gồm VAT, tách riêng tiền thuế (khách công ty khấu trừ)</option>
+          </select>
+        </Field>
+        {v.tach && <Field label="Thuế suất VAT">
+          <select value={f.vat_rate} onChange={set('vat_rate')}>
+            {rates.map((r) => <option key={r} value={r}>{r}%</option>)}
+          </select>
+        </Field>}
+      </div>
+      <h4>Hạng mục <span className="muted small">({v.tach ? 'đơn giá CHƯA gồm VAT' : 'đơn giá đã gồm VAT'})</span></h4>
       {items.length === 0 ? <p className="muted">Chưa có dòng nào.</p> : (
         <div className="table-wrap"><table>
           <thead><tr><th>#</th><th>Hạng mục</th><th>ĐVT</th><th className="right">SL</th><th className="right">Đơn giá</th><th className="right">BH (tháng)</th><th className="right">Thành tiền</th><th /></tr></thead>
@@ -140,7 +175,9 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
         <Field label="Ghi chú in trên báo giá" wide><textarea rows="3" value={f.note} onChange={set('note')} /></Field>
       </div>
       <div className="totals">
-        <div>Tiền hàng: <b>{money(subtotal)}</b></div>
+        <div>Tiền hàng{v.tach ? ' (chưa VAT)' : ''}: <b>{money(subtotal)}</b></div>
+        {v.tach && v.disc > 0 && <div>Chiết khấu: <b>− {money(v.disc)}</b> · Trước thuế: <b>{money(v.truocThue)}</b></div>}
+        {v.tach && <div>{nhanThue(v.rate)}: <b>{money(v.vat)}</b></div>}
         <div>Tổng cộng (gồm VAT): <b>{money(total)}</b></div>
         {revise && total !== Number(value.total) && <div className="muted">Trước điều chỉnh: {money(value.total)} · chênh {total > Number(value.total) ? '+' : ''}{money(total - Number(value.total))}</div>}
       </div>

@@ -200,7 +200,8 @@ function BaoGia({ customer: c, ver, onChanged, prefill, onPrefillUsed }) {
         { key: 'title', label: 'Phương án' },
         { key: 'kwp', label: 'Công suất', align: 'right', render: (r) => (r.capacity_kwp ? num(r.capacity_kwp) + ' kWp' : '') },
         { key: 'quote_date', label: 'Ngày', render: (r) => date(r.quote_date) },
-        { key: 'total', label: 'Tổng (gồm VAT)', align: 'right', render: (r) => money(r.total) },
+        { key: 'total', label: 'Tổng (gồm VAT)', align: 'right', render: (r) => <>{money(r.total)}
+          {r.vat_mode === 'excluded' && <div className="muted small">gồm thuế GTGT {Number(r.vat_rate)}%: {money(r.vat_amount)}</div>}</> },
         { key: 'status', label: 'Trạng thái', render: (r) => canQuote
           ? <TrangThaiBaoGia q={r} me={me} onDone={() => quotes.reload()} />
           : <>{QUOTE_STATUS_LABEL[r.status]} <DuyetTag q={r} /></> },

@@ -287,3 +287,13 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
   Giao diện `gioNang(kh, cfg)` trong `BangTinhHieuQua.jsx`: sản lượng mặc định tính theo giờ nắng này; sản lượng theo bản vẽ 3D
   nhân tỷ lệ giờ nắng báo giá / giờ nắng chung; ô "Sản lượng riêng" nhập tay vẫn ưu tiên nhất.
 
+## v1.10 · Chọn cách ghi VAT trên báo giá / hợp đồng
+- `quotes.vat_mode` (`included` = đơn giá đã gồm VAT, mặc định / `excluded` = đơn giá chưa gồm VAT), `quotes.vat_rate` (0 – 20, chỉ dùng khi
+  `excluded`), `quotes.vat_amount` = round((subtotal − discount) × vat_rate / 100). **`quotes.total` = subtotal − discount + vat_amount**.
+- `orders.vat_amount` (đơn theo HĐ có báo giá tách VAT); `orders.total` = subtotal − discount + vat_amount. View `order_summary` (dựng từ v0.1
+  bằng `o.*`) không có cột mới: giao diện suy ra thuế = total − (subtotal − discount).
+- `contracts.value`, `orders.total`, công nợ, đợt thanh toán, hoa hồng, báo cáo: vẫn là **tổng khách trả (đã gồm VAT)**.
+- Hàm nội bộ `quote_vat(base, mode, rate)` (không cấp cho authenticated) tính thuế + kiểm tra. Tạo lại `quote_save`, `contract_create`,
+  `contract_sign`, `quote_admin_revise`: nhận thêm `vat_mode`, `vat_rate` (không gửi = giữ như cũ). Báo giá đã chốt chỉ đổi VAT qua
+  `quote_admin_revise` (admin).
+- Giao diện: `src/lib/vat.js` (`tinhVat`, `vatBaoGia`, `nhanThue`); `vatHopDong(d)` trong `HopDongIn.jsx`. Giá danh mục sản phẩm coi là đã gồm VAT.
