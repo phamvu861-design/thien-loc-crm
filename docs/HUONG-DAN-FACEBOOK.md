@@ -40,5 +40,9 @@ Khi ứng dụng ở chế độ **Development**, Facebook chỉ gửi tin của
 2. **App Review** xin quyền `pages_messaging` (và `pages_manage_metadata`, `pages_show_list`) mức **Advanced access**:
    mô tả "Nhận tin nhắn khách gửi Fanpage vào phần mềm quản lý khách hàng nội bộ để nhân viên gọi lại", quay video màn hình
    luồng: khách nhắn → tin hiện trong CRM → giao nhân viên. Cần trang **Chính sách quyền riêng tư** (Privacy Policy URL).
+   Trang có sẵn (từ v1.11.0, file `public/chinh-sach-quyen-rieng-tu.html`):
+   - Privacy Policy URL: `https://thien-loc-crm-thu.phamvu861.workers.dev/chinh-sach-quyen-rieng-tu.html`
+   - User data deletion (Hướng dẫn xoá dữ liệu): `https://thien-loc-crm-thu.phamvu861.workers.dev/chinh-sach-quyen-rieng-tu.html#xoa-du-lieu`
+   Khi dựng bản THẬT thì đổi sang địa chỉ bản THẬT.
 3. Duyệt xong → chuyển ứng dụng sang **Live**.
 Thời gian duyệt do Facebook quyết định (thường vài ngày đến vài tuần).
