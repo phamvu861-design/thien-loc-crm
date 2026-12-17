@@ -1,9 +1,10 @@
+import { useMe } from '../App'
 import { useState } from 'react'
 import { select } from '../lib/api'
 import { productImageUrl } from '../lib/sanPham'
 import { money, num, date, docSoTien, warranty, APPROVAL_LABEL } from '../lib/format'
 import { CONG_TY } from '../lib/congTy'
-import { KHACH_COT, useDocTitle, PrintToolbar, DocHead, KhachRows } from '../components/ChungTu'
+import { khachCot, useDocTitle, PrintToolbar, DocHead, KhachRows } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
 import { signedUrl, ROOF_LABEL } from './KhaoSat'
 import { tenHuong } from '../lib/nangLuong'
@@ -14,9 +15,10 @@ import { vatBaoGia, nhanThue } from '../lib/vat'
 // Trang in báo giá khổ A4. Bấm "In / Lưu PDF" rồi chọn "Lưu dưới dạng PDF" trong hộp thoại in.
 // #/bao-gia/<id>~<n> = bản cũ trước lần điều chỉnh thứ n (v1.9)
 export default function BaoGiaIn({ id: param }) {
+  const me = useMe()
   const [id, revNo] = String(param).split('~')
   const q = useLoad(async () => {
-    let quote = await select('quotes', '*, customers(' + KHACH_COT + '), profiles!created_by(full_name), reviewer:profiles!reviewed_by(full_name)', (x) => x.eq('id', id).maybeSingle())
+    let quote = await select('quotes', '*, customers(' + khachCot(me.role) + '), profiles!created_by(full_name), reviewer:profiles!reviewed_by(full_name)', (x) => x.eq('id', id).maybeSingle())
     if (!quote) throw new Error('Không tìm thấy báo giá hoặc bạn không có quyền xem.')
     const SP = 'name, brand, model, origin, specs, description, image_path, datasheet_url'
     if (revNo) {

@@ -14,11 +14,14 @@ import { MONEY_ROLES } from '../lib/lienKet'
 import { DuyetTag, TrangThaiBaoGia } from '../components/DuyetBaoGia'
 import GhiChuKhach from '../components/GhiChuKhach'
 import { NguonTag } from '../lib/nguonKhach'
+import { ChuyenPhuTrach } from '../components/NguonDoiTac'
 
 // Trang chi tiết khách hàng: thông tin, tiến độ, báo giá, hợp đồng + lịch bảo trì. Mở bằng #/khach/<id>
 export default function KhachHangChiTiet({ param: id }) {
   const me = useMe()
   const [edit, setEdit] = useState(false)
+  const [chuyen, setChuyen] = useState(false)
+  const anSdt = me.role === 'installer' // v1.13: đội lắp đặt thuê ngoài, không hiện SĐT khách
   const [ver, setVer] = useState(0) // tăng để các phần tải lại sau khi thay đổi
   const cust = useLoad(async () => {
     const [kh, ov] = await Promise.all([
@@ -42,16 +45,22 @@ export default function KhachHangChiTiet({ param: id }) {
         <div><span className="muted">Mã</span><b>{c.code}</b></div>
         <div><span className="muted">Loại</span><b><KindTag kind={c.kind} /></b></div>
         {c.tax_code && <div><span className="muted">Mã số thuế</span><b>{c.tax_code}</b></div>}
-        <div><span className="muted">SĐT</span><b>{c.phone || '—'}</b></div>
+        {!anSdt && <div><span className="muted">SĐT</span><b>{c.phone || '—'}</b></div>}
         {c.email && <div><span className="muted">Email</span><b>{c.email}</b></div>}
         {c.id_number && <div><span className="muted">CCCD</span><b>{c.id_number}</b></div>}
         {c.representative && <div><span className="muted">Người đại diện</span><b>{c.representative}{c.rep_title && ' – ' + c.rep_title}</b></div>}
         <div><span className="muted">Nguồn khách</span><b><NguonTag r={c} /></b></div>
         <div><span className="muted">Phụ trách</span><b>{c.owner?.full_name || '—'}</b></div>
-        {(c.contact_name || c.contact_phone) && <div><span className="muted">Người liên hệ</span><b>{[c.contact_name, c.contact_phone].filter(Boolean).join(' · ')}</b></div>}
+        {(c.contact_name || (c.contact_phone && !anSdt)) && <div><span className="muted">Người liên hệ</span><b>{[c.contact_name, anSdt ? null : c.contact_phone].filter(Boolean).join(' · ')}</b></div>}
         <div><span className="muted">Địa chỉ</span><b>{c.address || '—'}</b></div>
-        {me.role !== 'installer' && <div><button onClick={() => setEdit(true)}>Sửa thông tin</button></div>}
+        {me.role !== 'installer' && <div className="row-actions"><button onClick={() => setEdit(true)}>Sửa thông tin</button>
+          {['admin', 'manager'].includes(me.role) && <button onClick={() => setChuyen(true)}>Chuyển phụ trách</button>}</div>}
       </div>
+      {chuyen && <ChuyenPhuTrach title={'Chuyển khách ' + c.code + ' cho nhân viên khác'} note onClose={() => setChuyen(false)}
+        onSubmit={async (owner, ghi) => {
+          await rpc('customer_transfer', { p_ids: [c.id], p_owner: owner, p_note: ghi || null })
+          setChuyen(false); reloadAll()
+        }} />}
       {edit && <SuaKhach value={c} branches={me.branches} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); cust.reload() }} />}
       <GhiChuKhach customerId={c.id} />
 

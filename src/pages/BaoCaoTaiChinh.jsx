@@ -149,10 +149,13 @@ function CaiDat({ onClose, onDone }) {
       {v && <div className="form-grid">
         <Field label="% hoa hồng Kinh doanh"><input type="number" step="0.1" value={v.sales_pct} onChange={set('sales_pct')} /></Field>
         <Field label="% hoa hồng Marketing"><input type="number" step="0.1" value={v.marketing_pct} onChange={set('marketing_pct')} /></Field>
+        <Field label="% hoa hồng Trưởng nhóm"><input type="number" step="0.1" value={v.lead_pct ?? 0} onChange={set('lead_pct')} /></Field>
+        <Field label="% hoa hồng Quản lý nhóm"><input type="number" step="0.1" value={v.manager_pct ?? 0} onChange={set('manager_pct')} /></Field>
         <Field label="Đơn giá lắp đặt thuê ngoài (đ/kWp)"><input type="number" value={v.install_rate_per_kwp} onChange={set('install_rate_per_kwp')} /></Field>
         <Field label="Thuế suất VAT ước tính (%)"><input type="number" value={v.vat_rate} onChange={set('vat_rate')} /></Field>
       </div>}
-      <p className="muted small">Áp dụng cho hợp đồng ký từ nay. Hợp đồng đã có giữ nguyên %, đơn giá (sửa ở thẻ hợp đồng).</p>
+      <p className="muted small">Kinh doanh: người phụ trách khách. Trưởng nhóm / Quản lý nhóm: của nhóm người đó (trang Nhóm kinh doanh), 0% = không tính.
+        Áp dụng cho hợp đồng ký từ nay. Hợp đồng đã có giữ nguyên %, đơn giá (sửa ở thẻ hợp đồng).</p>
     </Modal>
   )
 }

@@ -334,3 +334,38 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
 
 Kiểm tra quyền: **62** hàm. Giao diện: `src/lib/nguonKhach.jsx` (`SOURCE_LABEL`, `CHANNEL_LABEL`, `NguonTag`), `src/components/GhiChuKhach.jsx`,
 `src/pages/DaiLyCtv.jsx` (`#/dai-ly-ctv`), khối `KhachCapNhat` trong `TongQuan.jsx`, cột mới ở `KhachHang.jsx` (đọc `customer_overview`).
+
+## v1.13 · Nhóm kinh doanh, phân quyền khách theo người phụ trách, đại lý / CTV riêng, hoa hồng các cấp
+- Cấp: **Quản lý → Trưởng nhóm → Nhân viên Bán hàng**. Trưởng nhóm KHÔNG phải vai trò mới: là nhân viên `sales` đứng ở `teams.leader_id`.
+- Bảng `teams(id, name, branch_id, leader_id, manager_id, active)` (mỗi người trưởng tối đa 1 nhóm đang chạy); `profiles.team_id`.
+- Hàm dùng trong policy: `is_team_lead()`, `can_see_owner(owner)` (sales: chính mình / người trong nhóm mình làm trưởng; vai trò khác: đúng),
+  `can_see_customer(customer)` (sales: theo `owner_id`; installer: khách có HĐ giao mình hoặc lịch bảo trì giao mình; còn lại: đúng),
+  `can_use_partner(id, kind)`. `phone_key(sđt)` (chỉ chữ số, 84→0, < 9 số = trống) + chỉ mục `customers_phone_key_idx`.
+- Đọc: policy **restrictive** thêm trên `customers`, `contracts`, `surveys`, `orders` (đơn không gắn khách: sales / installer chỉ thấy đơn mình bán / tạo).
+  Bảng con (báo giá, ghi chú, thu tiền, hồ sơ, bảo trì…) đọc qua bảng cha nên tự theo.
+- Ghi: trigger `guard_customer_write` (BEFORE INSERT/UPDATE/DELETE) trên customers, quotes, contracts, surveys, customer_notes, customer_stage_log,
+  orders, payments, deliveries, acceptances, payment_requests, vat_invoices, maintenance, survey_files, quote_revisions: sales / installer chỉ ghi
+  khách trong phạm vi; đổi `owner_id` chỉ Quản lý / Quản trị (ngoại lệ: Trưởng nhóm giao khách chưa có / trong nhóm cho người trong nhóm).
+- Khách cũ: `owner_id = created_by` nếu người tạo là Bán hàng; còn lại để trống (chỉ Quản lý / Quản trị thấy cho đến khi chuyển).
+- `partners`: thêm `owner_id` (trống = dùng chung), `referrer_customer_id` (CTV là khách cũ giới thiệu), `created_by`. SĐT đại lý / CTV bắt buộc, không trùng.
+- `finance_settings`: `lead_pct`, `manager_pct` (mặc định 0). `contract_commissions.kind` thêm `team_lead`, `manager`.
+  `contract_finance_init`: hoa hồng KD cho người phụ trách khách (Bán hàng; không có thì người lập HĐ nếu là Bán hàng) + Trưởng nhóm, Quản lý của nhóm
+  người đó (nếu % > 0 và không phải chính người bán) + đại lý / CTV như v1.12.
+
+| RPC | Vai trò | Việc / chặn |
+|---|---|---|
+| `customer_save(p)` (sửa) | như cũ | chặn trùng SĐT (theo `phone_key`, mọi nguồn, mọi người) báo mã khách + người phụ trách; đại lý / CTV phải trong phạm vi + đang hợp tác (giữ được cái đang gắn); sửa: khách trong phạm vi |
+| `customer_transfer(ids[], owner, note)` | admin, manager | người nhận: sales / marketing / manager / admin đang làm, cùng chi nhánh; ghi nhật ký "Chuyển phụ trách: A → B (lý do)" |
+| `team_save(p)` · `team_set_member(user, team)` | admin, manager | trưởng nhóm phải là Bán hàng; quản lý nhóm là manager / admin; trưởng nhóm không đổi nhóm khi đang làm trưởng |
+| `source_partner_save(p)` | admin, manager, accountant, sales, technician, marketing | thêm / sửa đại lý / CTV của mình (không có %); khách cũ giới thiệu → CTV, tên / SĐT lấy theo khách; sửa: người phụ trách hoặc admin / manager / accountant |
+| `source_partner_get(id)` | như trên | người phụ trách hoặc admin / manager / accountant |
+| `partner_transfer(id, owner)` | admin, manager | owner trống = dùng chung |
+| `partner_options()` (sửa) | như cũ | chỉ đại lý / CTV dùng chung + của mình / nhóm mình; thêm `owner_id`, `owner_name` |
+| `partner_save(p)` (sửa) | admin, accountant | thêm kiểm tra trùng SĐT đại lý / CTV |
+| `fb_lead_assign` (sửa) · `fb_can_see` (sửa) | + Trưởng nhóm | Trưởng nhóm thấy khách chờ giao + khách nhóm, giao cho người trong nhóm; SĐT trùng khách ngoài nhóm → nhờ Quản lý |
+| `source_report` (sửa) | mọi vai trò trừ installer | số liệu theo khách trong phạm vi; tiền hoa hồng chỉ admin / accountant |
+| `finance_settings_save` · `commission_save` (sửa) | admin | thêm `lead_pct`, `manager_pct`; loại `team_lead`, `manager` |
+
+Kiểm tra quyền: **72** hàm. Giao diện: trang `NhomKinhDoanh.jsx` (`#/nhom-kinh-doanh`, admin / manager), `src/components/NguonDoiTac.jsx`
+(`SuaNguonDoiTac`, `ChuyenPhuTrach`), `me.isLead` trong `App.jsx`. Đội lắp đặt: ẩn SĐT khách ở giao diện (`khachCot(role)` trong `ChungTu.jsx`
+không lấy SĐT khi in) — **database vẫn trả SĐT của khách được giao** nếu gọi API trực tiếp.

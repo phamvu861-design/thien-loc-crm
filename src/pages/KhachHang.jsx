@@ -4,6 +4,7 @@ import { rpc, select } from '../lib/api'
 import { STAGE_LABEL, dateTime } from '../lib/format'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 import { SOURCE_LABEL, CHANNEL_LABEL, NguonTag, nguonText } from '../lib/nguonKhach'
+import { SuaNguonDoiTac, ChuyenPhuTrach } from '../components/NguonDoiTac'
 
 export function StageTag({ stage }) {
   return <span className={'tag stage-' + stage}>{STAGE_LABEL[stage] || stage}</span>
@@ -15,19 +16,27 @@ export default function KhachHang() {
   const [stage, setStage] = useState('')
   const [nguon, setNguon] = useState('')
   const [edit, setEdit] = useState(null)
+  const [phuTrach, setPhuTrach] = useState('')
+  const [chuyen, setChuyen] = useState(false)
   const canEdit = me.role !== 'installer' // Đội lắp đặt chỉ xem (quyền thật kiểm tra trong customer_save)
+  const quanLy = ['admin', 'manager'].includes(me.role)
+  const anSdt = me.role === 'installer' // v1.13: đội lắp đặt thuê ngoài, không hiện SĐT khách
+  // v1.13: database chỉ trả khách trong phạm vi (NV: của mình; Trưởng nhóm: cả nhóm; Quản lý / Quản trị: tất cả)
   // customer_overview (v1.12): khách + nguồn + người phụ trách + ghi chú mới nhất
   const list = useLoad(() => select('customer_overview', '*', (x) => x.order('created_at', { ascending: false }).limit(1000)), [])
   const rows = (list.data || []).filter((r) =>
     (!stage || r.stage === stage) &&
     (!nguon || (nguon === 'none' ? !r.source : r.source === nguon)) &&
-    (!q || [r.code, r.name, r.phone, nguonText(r), r.owner_name, r.last_note].join(' ').toLowerCase().includes(q.toLowerCase())))
+    (!phuTrach || (phuTrach === 'none' ? !r.owner_id : r.owner_id === phuTrach)) &&
+    (!q || [r.code, r.name, anSdt ? '' : r.phone, nguonText(r), r.owner_name, r.last_note].join(' ').toLowerCase().includes(q.toLowerCase())))
+  const dsPhuTrach = [...new Map((list.data || []).filter((r) => r.owner_id).map((r) => [r.owner_id, r.owner_name])).entries()]
+    .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'vi'))
 
   return (
     <section>
       <h1>Khách hàng</h1>
       <div className="filters">
-        <Field label="Tìm"><input placeholder="Mã, tên, SĐT, đại lý, ghi chú" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Tìm"><input placeholder={anSdt ? 'Mã, tên, ghi chú' : 'Mã, tên, SĐT, đại lý, ghi chú'} value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <Field label="Giai đoạn">
           <select value={stage} onChange={(e) => setStage(e.target.value)}>
             <option value="">Tất cả</option>
@@ -41,6 +50,14 @@ export default function KhachHang() {
             <option value="none">Chưa rõ</option>
           </select>
         </Field>
+        {(quanLy || me.isLead) && <Field label="Phụ trách">
+          <select value={phuTrach} onChange={(e) => setPhuTrach(e.target.value)}>
+            <option value="">Tất cả</option>
+            {dsPhuTrach.map(([id, ten]) => <option key={id} value={id}>{ten}</option>)}
+            <option value="none">Chưa giao</option>
+          </select>
+        </Field>}
+        {quanLy && phuTrach && rows.length > 0 && <button onClick={() => setChuyen(true)}>Chuyển {rows.length} khách đang lọc…</button>}
         {canEdit && <button className="primary" onClick={() => setEdit({ kind: 'individual', branch_id: me.branches[0]?.id || '' })}>+ Thêm khách</button>}
       </div>
       <Status loading={list.loading} error={list.error} />
@@ -49,7 +66,7 @@ export default function KhachHang() {
           { key: 'code', label: 'Mã' },
           { key: 'name', label: 'Tên', render: (r) => <>{r.name}{r.address && <div className="muted small">{r.address}</div>}</> },
           { key: 'kind', label: 'Loại', render: (r) => <KindTag kind={r.kind} /> },
-          { key: 'phone', label: 'SĐT' },
+          ...(anSdt ? [] : [{ key: 'phone', label: 'SĐT' }]),
           { key: 'source', label: 'Nguồn', render: (r) => <NguonTag r={r} /> },
           { key: 'stage', label: 'Giai đoạn', render: (r) => <StageTag stage={r.stage} /> },
           { key: 'owner', label: 'Phụ trách', render: (r) => r.owner_name || <span className="muted">—</span> },
@@ -57,6 +74,11 @@ export default function KhachHang() {
           ...(me.branches.length > 1 || me.role === 'admin' ? [{ key: 'branch', label: 'Chi nhánh', render: (r) => r.branch_name }] : []),
         ]} />
       )}
+      {chuyen && <ChuyenPhuTrach title={'Chuyển ' + rows.length + ' khách cho nhân viên khác'} note onClose={() => setChuyen(false)}
+        onSubmit={async (owner, ghi) => {
+          const n = await rpc('customer_transfer', { p_ids: rows.map((r) => r.id), p_owner: owner, p_note: ghi || null })
+          alert('Đã chuyển ' + n + ' khách.'); setChuyen(false); setPhuTrach(''); list.reload()
+        }} />}
       {edit && (
         <SuaKhach value={edit} branches={me.branches} onClose={() => setEdit(null)}
           onSaved={(id) => { setEdit(null); go('khach/' + id) }} />
@@ -85,6 +107,7 @@ const KHACH_TRUONG = ['id', 'code', 'kind', 'name', 'phone', 'address', 'branch_
 
 export function SuaKhach({ value, branches, onClose, onSaved }) {
   const [f, setF] = useState({ kind: 'individual', ...value })
+  const [themDt, setThemDt] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const cty = f.kind === 'company'
   const doiTac = useLoad(() => rpc('partner_options'), [])
@@ -135,11 +158,13 @@ export function SuaKhach({ value, branches, onClose, onSaved }) {
           <Field label={f.source === 'agent' ? 'Đại lý giới thiệu *' : 'Cộng tác viên giới thiệu *'}>
             <select value={f.source_partner_id || ''} onChange={set('source_partner_id')}>
               <option value="">— Chọn —</option>
-              {dsDoiTac.map((x) => <option key={x.id} value={x.id}>{x.name}{x.phone ? ' · ' + x.phone : ''}</option>)}
+              {dsDoiTac.map((x) => <option key={x.id} value={x.id}>{x.name}{x.phone ? ' · ' + x.phone : ''}{x.owner_name ? ' (' + x.owner_name + ')' : ''}</option>)}
             </select>
-            {doiTac.data && dsDoiTac.length === 0 && <small className="muted">Chưa có {SOURCE_LABEL[f.source].toLowerCase()} nào. Nhờ Quản trị / Kế toán thêm ở trang Đại lý &amp; CTV.</small>}
+            <button type="button" className="link" onClick={() => setThemDt(true)}>+ Thêm {f.source === 'agent' ? 'đại lý' : 'CTV / khách cũ giới thiệu'} mới</button>
           </Field>
         )}
+        {themDt && <SuaNguonDoiTac value={{ kind: f.source }} onClose={() => setThemDt(false)}
+          onSaved={(id, kind) => { setThemDt(false); setF((x) => ({ ...x, source: kind, source_partner_id: id })); doiTac.reload() }} />}
         {f.source === 'marketing' && (
           <Field label="Kênh *">
             <select value={f.source_channel || ''} onChange={set('source_channel')}>

@@ -22,6 +22,7 @@ import { lazy, Suspense } from 'react'
 const ThietKe3D = lazy(() => import('./pages/ThietKe3D'))
 import BaoCaoTaiChinh from './pages/BaoCaoTaiChinh'
 import DaiLyCtv from './pages/DaiLyCtv'
+import NhomKinhDoanh from './pages/NhomKinhDoanh'
 import MarketingFacebook from './pages/MarketingFacebook'
 import { useThongBaoFacebook } from './components/ThongBaoFacebook'
 
@@ -38,8 +39,9 @@ const PAGES = [
   { path: 'bao-cao-tc', label: 'Báo cáo tài chính', el: BaoCaoTaiChinh, roles: ['admin'] },
   { path: 'khach-hang', label: 'Khách hàng', el: KhachHang },
   { path: 'marketing-facebook', label: 'Marketing Facebook', el: MarketingFacebook, roles: ['admin', 'manager', 'marketing', 'sales'], badge: 'fb' },
-  { path: 'dai-ly-ctv', label: 'Đại lý & CTV', el: DaiLyCtv, roles: ['admin', 'manager', 'accountant'] },
+  { path: 'dai-ly-ctv', label: 'Đại lý & CTV', el: DaiLyCtv, roles: ['admin', 'manager', 'accountant', 'sales', 'technician', 'marketing'] },
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
+  { path: 'nhom-kinh-doanh', label: 'Nhóm kinh doanh', el: NhomKinhDoanh, roles: ['admin', 'manager'] },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
   { path: 'chi-nhanh', label: 'Chi nhánh', el: ChiNhanh, roles: ['admin'] },
   // Trang không hiện trên menu, mở bằng #/khach/<id>
@@ -91,7 +93,9 @@ export default function App() {
       const mine = ['admin', 'accountant'].includes(p.role)
         ? branches || []
         : (branches || []).filter((b) => ub?.some((x) => x.branch_id === b.id))
-      setMe({ ...p, email: session.user.email, branches: mine })
+      // v1.13: Trưởng nhóm = nhân viên Bán hàng đứng đầu một nhóm kinh doanh đang hoạt động
+      const { data: lead } = await supabase.from('teams').select('id').eq('leader_id', userId).eq('active', true).maybeSingle()
+      setMe({ ...p, email: session.user.email, branches: mine, isLead: !!lead })
       } catch {
         setMeError('Không kết nối được máy chủ dữ liệu. Kiểm tra mạng rồi tải lại trang.')
       }
@@ -162,7 +166,7 @@ export default function App() {
           </nav>
           <div className="me">
             <div><b>{me.full_name || me.email}</b></div>
-            <div className="muted">{ROLE_LABEL[me.role]}</div>
+            <div className="muted">{me.isLead ? 'Trưởng nhóm' : ROLE_LABEL[me.role]}</div>
             <button className="ghost" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
           </div>
         </aside>

@@ -19,6 +19,7 @@ const soDep = (p) => (p ? p.replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3') : '')
 export default function MarketingFacebook() {
   const me = useMe()
   const quanLy = ['admin', 'manager'].includes(me.role)
+  const giaoDuoc = quanLy || me.isLead // v1.13: Trưởng nhóm giao khách cho người trong nhóm
   const [loc, setLoc] = useState(me.role === 'sales' ? 'cua-toi' : 'can-giao')
   const [ver, setVer] = useState(0)
   const reload = () => setVer((v) => v + 1)
@@ -37,7 +38,8 @@ export default function MarketingFacebook() {
   const [thu, setThu] = useState(false)
 
   const LOC = [
-    ...(me.role === 'sales' ? [['cua-toi', 'Khách của tôi']] : [['can-giao', 'Cần giao (có SĐT)'], ['dang-cham', 'Đang chăm sóc']]),
+    ...(me.role === 'sales' ? [['cua-toi', 'Khách của tôi']] : []),
+    ...(me.role !== 'sales' || me.isLead ? [['can-giao', 'Cần giao (có SĐT)'], ['dang-cham', me.isLead ? 'Nhóm đang chăm sóc' : 'Đang chăm sóc']] : []),
     ['chua-sdt', 'Chưa để SĐT'], ['xong', 'Đã xong'], ['tat-ca', 'Tất cả'],
   ]
   const coQuyenCapNhat = (l) => quanLy || l.assigned_to === me.id
@@ -75,7 +77,7 @@ export default function MarketingFacebook() {
           {l.assigned_at && <div className="muted small">giao {dateTime(l.assigned_at)}</div>}
           {l.customer_id && <div className="small"><a href={'#/khach/' + l.customer_id}>{l.customers?.code}</a></div>}</> },
         { key: 'act', label: '', render: (l) => <span className="row-actions">
-          {quanLy && l.phone && l.status !== 'won' && <button className={l.status === 'new' ? 'primary' : ''} onClick={() => setGiao(l)}>
+          {giaoDuoc && l.phone && l.status !== 'won' && <button className={l.status === 'new' ? 'primary' : ''} onClick={() => setGiao(l)}>
             {l.status === 'new' ? 'Giao nhân viên' : 'Giao lại'}</button>}
           {coQuyenCapNhat(l) && l.status === 'assigned' && <button onClick={() => setDoi({ l, status: 'contacted' })}>Đã liên hệ</button>}
           {coQuyenCapNhat(l) && ['assigned', 'contacted'].includes(l.status) && <>
@@ -112,7 +114,12 @@ function XemTin({ l, onClose }) {
 }
 
 function GiaoKhach({ l, onClose, onSaved }) {
-  const staff = useLoad(() => select('profiles', 'id, full_name, role', (x) => x.eq('active', true).in('role', ['sales', 'manager', 'admin']).order('full_name')), [])
+  const me = useMe()
+  // Trưởng nhóm: chỉ nhân viên trong nhóm mình (database cũng chặn)
+  const staff = useLoad(() => select('profiles', 'id, full_name, role', (x) => {
+    const q = x.eq('active', true).order('full_name')
+    return me.role === 'sales' ? q.eq('role', 'sales').eq('team_id', me.team_id) : q.in('role', ['sales', 'manager', 'admin'])
+  }), [])
   const [user, setUser] = useState(l.assigned_to || '')
   const [note, setNote] = useState('')
   const [kq, setKq] = useState(null)

@@ -3,7 +3,7 @@ import { useMe } from '../App'
 import { rpc, select } from '../lib/api'
 import { money, num } from '../lib/format'
 import { useLoad, Status, Field, Modal, ActionButton } from '../components/ui'
-import { COMMISSION_LABEL, FIN_ROLES, pct } from '../lib/taiChinh'
+import { COMMISSION_LABEL, COMMISSION_NV, FIN_ROLES, pct } from '../lib/taiChinh'
 
 // Mục "Chi phí & lãi công trình" trong thẻ hợp đồng đã ký.
 // Quản trị: khai hoa hồng, nhân công, xem lãi. Kế toán: chỉ xem các khoản phải trả.
@@ -81,14 +81,14 @@ export default function TaiChinhHopDong({ k }) {
 function SuaHoaHong({ r, onClose, onDone }) {
   const ds = useLoad(async () => {
     const [nv, dt] = await Promise.all([
-      select('profiles', 'id, full_name, role', (x) => x.in('role', ['sales', 'marketing', 'manager']).eq('active', true).order('full_name')),
+      select('profiles', 'id, full_name, role', (x) => x.in('role', ['sales', 'marketing', 'manager', 'admin']).eq('active', true).order('full_name')),
       select('partners', 'id, name, kind, default_percent', (x) => x.in('kind', ['agent', 'partner']).eq('active', true).order('name')),
     ])
     return { nv, dt }
   }, [])
   const [f, setF] = useState({ id: r.id, contract_id: r.contract_id, kind: r.kind, profile_id: r.profile_id || '', partner_id: r.partner_id || '', percent: r.percent ?? '', note: r.note || '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const nguoi = ['sales', 'marketing'].includes(f.kind)
+  const nguoi = COMMISSION_NV.includes(f.kind)
   return (
     <Modal title={r.id ? 'Sửa hoa hồng' : 'Thêm hoa hồng'} onClose={onClose} footer={
       <ActionButton onClick={async () => { await rpc('commission_save', { p: f }); onDone() }}>Lưu</ActionButton>}>

@@ -1,14 +1,16 @@
+import { useMe } from '../App'
 import { select } from '../lib/api'
 import { money, num, date, docSoTien, METHOD_LABEL } from '../lib/format'
 import { useLoad, Status } from '../components/ui'
-import { KHACH_COT, useDocTitle, PrintToolbar, DocHead, KhachRows } from '../components/ChungTu'
+import { khachCot, useDocTitle, PrintToolbar, DocHead, KhachRows } from '../components/ChungTu'
 import { specLine } from './SanPham'
 
 // Trang in đơn hàng khổ A4, mở bằng #/don-hang-in/<id>. Bấm "In / Lưu PDF".
 export default function DonHangIn({ id }) {
+  const me = useMe()
   const q = useLoad(async () => {
     const order = await select('order_summary',
-      '*, customers(' + KHACH_COT + '), branches(name), creator:profiles!created_by(full_name), seller:profiles!seller_id(full_name)',
+      '*, customers(' + khachCot(me.role) + '), branches(name), creator:profiles!created_by(full_name), seller:profiles!seller_id(full_name)',
       (x) => x.eq('id', id).maybeSingle())
     if (!order) throw new Error('Không tìm thấy đơn hàng hoặc bạn không có quyền xem.')
     const [items, pays, hd] = await Promise.all([

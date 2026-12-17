@@ -7,7 +7,9 @@ export const EXPENSE_LABEL = {
 // Loại chi nhập tay (3 loại đầu chi từ mục "Phải trả")
 export const EXPENSE_FREE = ['transport', 'salary', 'marketing', 'office', 'tax', 'other']
 export const PARTNER_LABEL = { supplier: 'Nhà cung cấp', agent: 'Đại lý', partner: 'Cộng tác viên', contractor: 'Đội thi công thuê ngoài' }
-export const COMMISSION_LABEL = { sales: 'Kinh doanh', marketing: 'Marketing', agent: 'Đại lý', partner: 'Cộng tác viên' }
+export const COMMISSION_LABEL = { sales: 'Kinh doanh', team_lead: 'Trưởng nhóm', manager: 'Quản lý', marketing: 'Marketing', agent: 'Đại lý', partner: 'Cộng tác viên' }
+// Hoa hồng trả cho nhân viên (còn lại trả cho đại lý / CTV)
+export const COMMISSION_NV = ['sales', 'team_lead', 'manager', 'marketing']
 export const FUND_LABEL = { bank: 'Ngân hàng', cash: 'Tiền mặt' }
 
 // Xuất CSV (Excel mở được, có BOM để giữ tiếng Việt). cols: [{label, get(row)}]

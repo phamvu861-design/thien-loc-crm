@@ -1,9 +1,10 @@
+import { useMe } from '../App'
 import { select } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { money, num, date, docSoTien, warranty } from '../lib/format'
 import { CONG_TY } from '../lib/congTy'
 import { thongTinHe, ngayChu } from '../lib/hopDong'
-import { KHACH_COT, useDocTitle, PrintToolbar } from '../components/ChungTu'
+import { khachCot, useDocTitle, PrintToolbar } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
 import { QuocHieu, MauCongTy, MauCaNhan, PhuLuc, vatHopDong } from './HopDongIn'
 import { nhanThue } from '../lib/vat'
@@ -24,11 +25,12 @@ export function linkHoSo(contractId, dot, ds, deliveryId) {
 
 // Trang in hồ sơ thanh toán: in 1 lần ra 1 file PDF gồm các giấy tờ được chọn, theo thứ tự cố định.
 export default function HoSoIn({ param }) {
+  const me = useMe()
   const [id, dotStr, dsStr, giaoId] = String(param).split('.')
   const dot = Number(dotStr) || 0
   const ds = (dsStr || 'hd').split(',')
   const q = useLoad(async () => {
-    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
+    const k = await select('contracts', '*, customers(' + khachCot(me.role) + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
       (x) => x.eq('id', id).maybeSingle())
     if (!k) throw new Error('Không tìm thấy hợp đồng hoặc bạn không có quyền xem.')
     const [items, giao, bbnt, dots] = await Promise.all([

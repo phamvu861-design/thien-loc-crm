@@ -3,6 +3,8 @@ import { CONG_TY } from '../lib/congTy'
 
 // Phần dùng chung cho các trang in (báo giá, đơn hàng).
 export const KHACH_COT = 'name, phone, address, kind, email, id_number, tax_code, representative, rep_title, contact_name, contact_phone'
+// v1.13: Đội lắp đặt (thuê ngoài) không lấy SĐT khách khi in chứng từ
+export const khachCot = (role) => (role === 'installer' ? KHACH_COT.replace(', phone', '').replace(', contact_phone', '') : KHACH_COT)
 
 export function useDocTitle(title) {
   useEffect(() => {

@@ -1,9 +1,10 @@
+import { useMe } from '../App'
 import { useState } from 'react'
 import { select } from '../lib/api'
 import { money, num, date, docSoTien, APPROVAL_LABEL } from '../lib/format'
 import { CONG_TY } from '../lib/congTy'
 import { chiaDot, thongTinHe, ngayChu } from '../lib/hopDong'
-import { KHACH_COT, useDocTitle, PrintToolbar } from '../components/ChungTu'
+import { khachCot, useDocTitle, PrintToolbar } from '../components/ChungTu'
 import { useLoad, Status } from '../components/ui'
 import { vatBaoGia, nhanThue } from '../lib/vat'
 
@@ -31,8 +32,9 @@ function TachVat({ d, don = 'VNĐ' }) {
 
 // Trang in hợp đồng theo mẫu (khách công ty / khách cá nhân), lấy thông tin khách + báo giá đã chọn.
 export default function HopDongIn({ id }) {
+  const me = useMe()
   const q = useLoad(async () => {
-    const k = await select('contracts', '*, customers(' + KHACH_COT + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
+    const k = await select('contracts', '*, customers(' + khachCot(me.role) + '), quotes(code, title, capacity_kwp, quote_date, subtotal, discount, total, vat_mode, vat_rate, vat_amount)',
       (x) => x.eq('id', id).maybeSingle())
     if (!k) throw new Error('Không tìm thấy hợp đồng hoặc bạn không có quyền xem.')
     const items = await select('quote_items', 'id, description, unit, qty, price, amount, warranty_months', (x) => x.eq('quote_id', k.quote_id).order('sort'))

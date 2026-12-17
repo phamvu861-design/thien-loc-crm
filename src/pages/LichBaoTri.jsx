@@ -34,7 +34,7 @@ export function BangBaoTri({ rows, onChanged, showCustomer = true, empty }) {
         { key: 'due', label: 'Ngày bảo trì', render: (m) => <>{date(m.due_date)} <DueTag m={m} /></> },
         ...(showCustomer ? [
           { key: 'cust', label: 'Khách hàng', render: (m) => <a href={'#/khach/' + m.contracts?.customer_id}>{m.contracts?.customers?.name}</a> },
-          { key: 'phone', label: 'SĐT', render: (m) => m.contracts?.customers?.phone },
+          ...(me.role === 'installer' ? [] : [{ key: 'phone', label: 'SĐT', render: (m) => m.contracts?.customers?.phone }]), // v1.13: ẩn với đội lắp đặt
           { key: 'addr', label: 'Địa chỉ', render: (m) => m.contracts?.customers?.address },
         ] : []),
         { key: 'hd', label: 'Hợp đồng · lần', render: (m) => `${m.contracts?.code || ''} · lần ${m.seq}` },
