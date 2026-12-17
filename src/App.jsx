@@ -21,6 +21,7 @@ import TaiChinh from './pages/TaiChinh'
 import { lazy, Suspense } from 'react'
 const ThietKe3D = lazy(() => import('./pages/ThietKe3D'))
 import BaoCaoTaiChinh from './pages/BaoCaoTaiChinh'
+import DaiLyCtv from './pages/DaiLyCtv'
 import MarketingFacebook from './pages/MarketingFacebook'
 import { useThongBaoFacebook } from './components/ThongBaoFacebook'
 
@@ -37,6 +38,7 @@ const PAGES = [
   { path: 'bao-cao-tc', label: 'Báo cáo tài chính', el: BaoCaoTaiChinh, roles: ['admin'] },
   { path: 'khach-hang', label: 'Khách hàng', el: KhachHang },
   { path: 'marketing-facebook', label: 'Marketing Facebook', el: MarketingFacebook, roles: ['admin', 'manager', 'marketing', 'sales'], badge: 'fb' },
+  { path: 'dai-ly-ctv', label: 'Đại lý & CTV', el: DaiLyCtv, roles: ['admin', 'manager', 'accountant'] },
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
   { path: 'chi-nhanh', label: 'Chi nhánh', el: ChiNhanh, roles: ['admin'] },

@@ -404,14 +404,14 @@ function DoiTac() {
   )
 }
 
-function SuaDoiTac({ f: f0, onClose, onDone }) {
+export function SuaDoiTac({ f: f0, kinds, onClose, onDone }) {
   const [f, setF] = useState(f0)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   return (
     <Modal title={f0.id ? 'Sửa đối tác' : 'Thêm đối tác'} onClose={onClose} footer={
       <ActionButton onClick={async () => { await rpc('partner_save', { p: f }); onDone() }}>Lưu</ActionButton>}>
       <div className="form-grid">
-        <Field label="Loại"><select value={f.kind} onChange={set('kind')}>{Object.entries(PARTNER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Loại"><select value={f.kind} onChange={set('kind')}>{Object.entries(PARTNER_LABEL).filter(([k]) => !kinds || kinds.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Tên"><input value={f.name || ''} onChange={set('name')} /></Field>
         <Field label="Điện thoại"><input value={f.phone || ''} onChange={set('phone')} /></Field>
         <Field label="Mã số thuế"><input value={f.tax_code || ''} onChange={set('tax_code')} /></Field>

@@ -380,3 +380,27 @@ button.link.fb-tin { text-align: left; margin-top: 0; white-space: normal; }
 .fb-toast.gap { border-left-color: var(--danger); }
 .fb-toast-body { white-space: pre-line; margin: 6px 0 10px; color: var(--muted); }
 @media print { .fb-toast { display: none; } }
+
+/* v1.12 · Nguồn khách + nhật ký ghi chú */
+.nguon { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.nguon small { color: var(--muted); font-size: 12px; }
+.tag.nguon-agent { background: #f3e8ff; color: #7c3aed; }
+.tag.nguon-partner { background: #e0f7f4; color: #0f766e; }
+.tag.nguon-marketing { background: #fff4e5; color: var(--warn); }
+.ghi-chu-ngan { max-width: 280px; display: grid; gap: 2px; }
+.ghi-chu-ngan span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.ghi-chu-ngan small { font-size: 11px; }
+.ghi-chu h3 { margin-top: 0; }
+.ghi-chu-moi { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; }
+.ghi-chu-moi textarea { flex: 1; min-height: 48px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.ghi-chu-ds { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.ghi-chu-ds li { border-left: 3px solid var(--primary); background: #f7f9fc; padding: 8px 12px; border-radius: 0 8px 8px 0; }
+.ghi-chu-ds p { margin: 4px 0 0; white-space: pre-wrap; }
+.ghi-chu-dau { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ghi-chu-nut { margin-left: auto; display: flex; gap: 4px; }
+.ghi-chu-nut button { padding: 2px 10px; font-size: 12px; }
+.tag.viec-moi { background: #e7f6ec; color: #1a7f37; }
+.tag.viec-ghi-chu { background: #e8f1ff; color: var(--primary); }
+.tag.viec-giai-doan { background: #fff4e5; color: var(--warn); }
+.khach-cap-nhat .card-head { flex-wrap: wrap; }
+.stat small { font-size: 12px; }

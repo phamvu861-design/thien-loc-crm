@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { useMe } from '../App'
-import { rpc } from '../lib/api'
-import { money, num, date, today, firstOfMonth } from '../lib/format'
+import { useMe, go } from '../App'
+import { rpc, select } from '../lib/api'
+import { money, num, date, dateTime, today, firstOfMonth } from '../lib/format'
 import { useLoad, Status, Table, Field, BranchSelect } from '../components/ui'
 import { BangBaoTri, loadUpcoming } from './LichBaoTri'
+import { StageTag, GhiChuNgan } from './KhachHang'
+import { NguonTag } from '../lib/nguonKhach'
 
 export default function TongQuan() {
   const me = useMe()
@@ -49,6 +51,7 @@ export default function TongQuan() {
         <Status loading={maint.loading} error={maint.error} />
         {maint.data && <BangBaoTri rows={maint.data} onChanged={maint.reload} empty="Không có lịch nào quá hạn hoặc trong 7 ngày tới." />}
       </div>
+      <KhachCapNhat branch={branch} />
       <Status loading={loading} error={error} />
       {data && (
         <>
@@ -88,5 +91,50 @@ export default function TongQuan() {
         </>
       )}
     </section>
+  )
+}
+
+// v1.12: khách mới thêm / có ghi chú mới / đổi giai đoạn trong hôm nay, tuần này (từ thứ Hai), tháng này
+const KY = [['ngay', 'Hôm nay'], ['tuan', 'Tuần này'], ['thang', 'Tháng này']]
+function batDau(ky) {
+  const d = new Date(); d.setHours(0, 0, 0, 0)
+  if (ky === 'tuan') d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  if (ky === 'thang') d.setDate(1)
+  return d
+}
+const viecLam = (r, tu) => new Date(r.created_at) >= tu ? ['Khách mới', 'moi']
+  : r.last_note_at && new Date(r.last_note_at) >= tu ? ['Ghi chú mới', 'ghi-chu'] : ['Đổi giai đoạn', 'giai-doan']
+
+function KhachCapNhat({ branch }) {
+  const [ky, setKy] = useState('ngay')
+  const tu = batDau(ky)
+  const list = useLoad(() => select('customer_overview', '*', (x) => {
+    const q = x.gte('last_activity', tu.toISOString()).order('last_activity', { ascending: false }).limit(200)
+    return branch ? q.eq('branch_id', branch) : q
+  }), [ky, branch])
+  const rows = list.data || []
+  const dem = (k) => rows.filter((r) => viecLam(r, tu)[1] === k).length
+  return (
+    <div className="card khach-cap-nhat">
+      <div className="card-head">
+        <h3>Khách hàng mới / cập nhật</h3>
+        <div className="seg">{KY.map(([k, l]) => <button key={k} type="button" className={ky === k ? 'on' : ''} onClick={() => setKy(k)}>{l}</button>)}</div>
+      </div>
+      <Status loading={list.loading} error={list.error} />
+      {list.data && <>
+        <p className="muted small">{num(dem('moi'))} khách mới · {num(dem('ghi-chu'))} có ghi chú mới · {num(dem('giai-doan'))} đổi giai đoạn
+          {rows.length === 200 && ' (hiện 200 dòng gần nhất)'}</p>
+        <Table rows={rows} onRowClick={(r) => go('khach/' + r.id)} empty="Chưa có khách nào được thêm hoặc cập nhật." columns={[
+          { key: 't', label: 'Lúc', render: (r) => dateTime(r.last_activity) },
+          { key: 'viec', label: 'Cập nhật', render: (r) => { const [l, k] = viecLam(r, tu); return <span className={'tag viec-' + k}>{l}</span> } },
+          { key: 'name', label: 'Khách', render: (r) => <><b>{r.name}</b><div className="muted small">{r.code}</div></> },
+          { key: 'phone', label: 'SĐT' },
+          { key: 'source', label: 'Nguồn', render: (r) => <NguonTag r={r} /> },
+          { key: 'stage', label: 'Giai đoạn', render: (r) => <StageTag stage={r.stage} /> },
+          { key: 'owner', label: 'Phụ trách / người thêm', render: (r) => r.owner_name || r.creator_name || '—' },
+          { key: 'note', label: 'Ghi chú mới nhất', render: (r) => <GhiChuNgan r={r} /> },
+        ]} />
+      </>}
+    </div>
   )
 }

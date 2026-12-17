@@ -12,13 +12,21 @@ import { specLine } from './SanPham'
 import { ChiTietDon } from './DonHang'
 import { MONEY_ROLES } from '../lib/lienKet'
 import { DuyetTag, TrangThaiBaoGia } from '../components/DuyetBaoGia'
+import GhiChuKhach from '../components/GhiChuKhach'
+import { NguonTag } from '../lib/nguonKhach'
 
 // Trang chi tiết khách hàng: thông tin, tiến độ, báo giá, hợp đồng + lịch bảo trì. Mở bằng #/khach/<id>
 export default function KhachHangChiTiet({ param: id }) {
   const me = useMe()
   const [edit, setEdit] = useState(false)
   const [ver, setVer] = useState(0) // tăng để các phần tải lại sau khi thay đổi
-  const cust = useLoad(() => select('customers', '*, branches(name), owner:profiles!customers_owner_id_fkey(full_name)', (x) => x.eq('id', id).maybeSingle()), [id])
+  const cust = useLoad(async () => {
+    const [kh, ov] = await Promise.all([
+      select('customers', '*, branches(name), owner:profiles!customers_owner_id_fkey(full_name)', (x) => x.eq('id', id).maybeSingle()),
+      select('customer_overview', 'source_partner_name', (x) => x.eq('id', id).maybeSingle()), // tên đại lý / CTV (v1.12)
+    ])
+    return kh && { ...kh, source_partner_name: ov?.source_partner_name }
+  }, [id])
   const c = cust.data
   const reloadAll = () => { setVer((v) => v + 1); cust.reload() }
   const [prefill, setPrefill] = useState(null)
@@ -38,13 +46,14 @@ export default function KhachHangChiTiet({ param: id }) {
         {c.email && <div><span className="muted">Email</span><b>{c.email}</b></div>}
         {c.id_number && <div><span className="muted">CCCD</span><b>{c.id_number}</b></div>}
         {c.representative && <div><span className="muted">Người đại diện</span><b>{c.representative}{c.rep_title && ' – ' + c.rep_title}</b></div>}
-        {(c.owner || c.source) && <div><span className="muted">Phụ trách</span><b>{c.owner?.full_name || '—'}{c.source === 'facebook' && <span className="tag">Facebook</span>}</b></div>}
+        <div><span className="muted">Nguồn khách</span><b><NguonTag r={c} /></b></div>
+        <div><span className="muted">Phụ trách</span><b>{c.owner?.full_name || '—'}</b></div>
         {(c.contact_name || c.contact_phone) && <div><span className="muted">Người liên hệ</span><b>{[c.contact_name, c.contact_phone].filter(Boolean).join(' · ')}</b></div>}
         <div><span className="muted">Địa chỉ</span><b>{c.address || '—'}</b></div>
-        {c.note && <div><span className="muted">Ghi chú</span><b>{c.note}</b></div>}
         {me.role !== 'installer' && <div><button onClick={() => setEdit(true)}>Sửa thông tin</button></div>}
       </div>
       {edit && <SuaKhach value={c} branches={me.branches} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); cust.reload() }} />}
+      <GhiChuKhach customerId={c.id} />
 
       <TienDo customer={c} onChanged={reloadAll} />
       <KhaoSat customer={c} ver={ver} onChanged={reloadAll}

@@ -134,7 +134,7 @@ begin
   r := public.fb_lead_assign(v1, '00000000-0000-0000-0000-0000000000b1', 'Khách hỏi hệ 10kW');
   if (r->>'existing')::boolean then raise exception 'LỖI KIỂM THỬ 5e: %', r; end if;
   select * into c from public.customers where id = (r->>'customer_id')::uuid;
-  if c.phone <> '0901435677' or c.name <> 'Nguyễn Văn Nhắn' or c.source <> 'facebook'
+  if c.phone <> '0901435677' or c.name <> 'Nguyễn Văn Nhắn' or c.source <> 'marketing' or c.source_channel <> 'facebook' -- v1.12
      or c.owner_id <> '00000000-0000-0000-0000-0000000000b1' or c.branch_id <> '10000000-0000-0000-0000-0000000000b1' then
     raise exception 'LỖI KIỂM THỬ 5f: khách tạo sai';
   end if;

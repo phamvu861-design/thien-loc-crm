@@ -97,12 +97,12 @@ function SuaHoaHong({ r, onClose, onDone }) {
         <Field label="Loại"><select value={f.kind} onChange={set('kind')}>{Object.entries(COMMISSION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         {nguoi ? <Field label="Nhân viên"><select value={f.profile_id} onChange={set('profile_id')}>
           <option value="">— Chọn —</option>{ds.data.nv.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}</select></Field>
-          : <Field label="Đại lý / đối tác"><select value={f.partner_id} onChange={set('partner_id')}>
+          : <Field label="Đại lý / CTV"><select value={f.partner_id} onChange={set('partner_id')}>
             <option value="">— Chọn —</option>{ds.data.dt.filter((x) => x.kind === f.kind).map((x) => <option key={x.id} value={x.id}>{x.name}{x.default_percent != null && ` (${num(x.default_percent)}%)`}</option>)}</select></Field>}
         <Field label="% (trống = mặc định)"><input type="number" step="0.1" value={f.percent} onChange={set('percent')} /></Field>
         <Field label="Ghi chú"><input value={f.note} onChange={set('note')} /></Field>
       </div>}
-      <p className="muted small">Hoa hồng = % × giá trị hợp đồng (đã gồm VAT), chỉ chi khi hợp đồng thu đủ 100%. Đại lý / đối tác thêm ở Thu – chi → Đối tác.</p>
+      <p className="muted small">Hoa hồng = % × giá trị hợp đồng (đã gồm VAT), chỉ chi khi hợp đồng thu đủ 100%. Đại lý / CTV thêm ở trang Đại lý &amp; CTV (hoặc Thu – chi → Đối tác).</p>
     </Modal>
   )
 }

@@ -312,3 +312,25 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
   (bỏ báo đã xem), lọc `FB_PAGE_ID` nếu có, lấy tên qua Graph API bằng `FB_PAGE_TOKEN`. Lỗi lưu → trả 500 để Facebook gửi lại.
 - Giao diện: `src/pages/MarketingFacebook.jsx`; `src/components/ThongBaoFacebook.jsx` (`useThongBaoFacebook`: kiểm tra mỗi phút, khung báo,
   tiếng, Notification của trình duyệt; nhắc quá `PHUT_GIAO` = 15 phút chưa giao / `GIO_LIEN_HE` = 2 giờ chưa liên hệ).
+
+## v1.12 · Nguồn khách, Đại lý / CTV, nhật ký ghi chú
+- `customers.source`: `agent` (Đại lý) / `partner` (Cộng tác viên) / `marketing` / trống = Chưa rõ; `source_partner_id` → `partners` (kind `agent` / `partner`;
+  `partner` nay gọi là **Cộng tác viên**); `source_channel` facebook / zalo / google / tiktok / website / other. Ràng buộc `customers_source_chk`.
+  Trigger `customers_source_normalize`: `source = 'facebook'` (hàm v1.11) → marketing / facebook.
+- `customer_notes` (id, customer_id, body ≤ 2000, created_by, created_at, updated_at): đọc theo chi nhánh của khách. Trigger `customers_note_to_log`:
+  thêm khách có `note` → 1 dòng nhật ký. `customers.note` chỉ còn là ghi chú ban đầu.
+- View `customer_overview` (security_invoker): khách + `source_partner_name` + `owner_name`, `creator_name`, `branch_name` + ghi chú mới nhất
+  (`last_note`, `last_note_at`, `last_note_by`) + `last_activity` = greatest(tạo, đổi giai đoạn, ghi chú mới nhất).
+- `contract_finance_init` (ký HĐ): thêm hoa hồng đại lý / CTV theo `partners.default_percent` (trống / 0 = không tạo; không tạo trùng).
+
+| RPC | Vai trò | Việc / chặn |
+|---|---|---|
+| `customer_save(p)` (sửa) | như cũ | thêm `source`, `source_partner_id`, `source_channel`; thêm mới bắt buộc nguồn; đại lý / CTV đúng loại, đang hợp tác (giữ được đại lý đã ngừng nếu khách đang gắn); sửa không gửi nguồn = giữ; không ghi đè `note`; Bán hàng thêm khách → `owner_id` = mình |
+| `customer_note_add(customer, body)` | mọi vai trò, khách trong chi nhánh được xem | nội dung trống / > 2000 ký tự |
+| `customer_note_update(id, body)` | người ghi trong 24 giờ; admin mọi lúc | body trống = xoá |
+| `partner_options()` | admin, manager, accountant, sales, technician, marketing | đại lý / CTV đang hợp tác: id, kind, name, phone |
+| `partner_name(id)` | đã đăng nhập (dùng trong view) | chỉ trả tên đại lý / CTV |
+| `source_report(từ, đến)` | admin, manager, accountant | theo đại lý / CTV (khách, khách mới, HĐ ký, doanh số; hoa hồng chỉ admin / accountant), theo kênh, tổng theo nguồn |
+
+Kiểm tra quyền: **62** hàm. Giao diện: `src/lib/nguonKhach.jsx` (`SOURCE_LABEL`, `CHANNEL_LABEL`, `NguonTag`), `src/components/GhiChuKhach.jsx`,
+`src/pages/DaiLyCtv.jsx` (`#/dai-ly-ctv`), khối `KhachCapNhat` trong `TongQuan.jsx`, cột mới ở `KhachHang.jsx` (đọc `customer_overview`).

@@ -31,7 +31,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare c uuid; ci uuid; q jsonb; v_pid uuid := (select id from public.products where sku = 'TEST-JA550'); ok boolean;
 begin
-  c := public.customer_save('{"kind":"company","name":"Công ty TNHH Test","tax_code":"0312345678","email":"KT@Test.vn",
+  c := public.customer_save('{"source":"marketing","source_channel":"other","kind":"company","name":"Công ty TNHH Test","tax_code":"0312345678","email":"KT@Test.vn",
     "representative":"Nguyễn Văn A","rep_title":"Giám đốc","contact_name":"Chị B","contact_phone":"0909000111",
     "id_number":"079000000001","branch_id":"10000000-0000-0000-0000-0000000000e1"}');
   if (select kind || '|' || tax_code || '|' || email || '|' || representative || '|' || coalesce(id_number,'-')
@@ -58,7 +58,7 @@ begin
   exception when others then ok := true; end;
   if not ok then raise exception 'LỖI KIỂM THỬ: công ty thiếu tên không bị chặn'; end if;
   -- MST chi nhánh 10 số + 3 số hợp lệ
-  ci := public.customer_save('{"kind":"company","name":"CN Công ty","tax_code":"0312345678-001","branch_id":"10000000-0000-0000-0000-0000000000e1"}');
+  ci := public.customer_save('{"source":"marketing","source_channel":"other","kind":"company","name":"CN Công ty","tax_code":"0312345678-001","branch_id":"10000000-0000-0000-0000-0000000000e1"}');
 
   -- Báo giá: dòng sản phẩm tự lấy thông tin; dòng tự nhập không có; gửi spec_line thì dùng bản gửi
   q := public.quote_save(jsonb_build_object('customer_id', ci, 'items', jsonb_build_array(

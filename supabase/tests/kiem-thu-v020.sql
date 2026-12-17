@@ -47,7 +47,8 @@ begin
   if (select count(*) from public.orders) = 0 then raise exception 'LỖI KIỂM THỬ: kỹ thuật không xem được đơn'; end if;
   v_order := (select id from public.orders limit 1);
   -- Được thêm khách
-  perform public.customer_save(jsonb_build_object('name', 'Khách khảo sát', 'branch_id', v_cn01));
+  perform public.customer_save(jsonb_build_object('name', 'Khách khảo sát', 'branch_id', v_cn01,
+    'source', 'marketing', 'source_channel', 'other')); -- v1.12: bắt buộc nguồn khách
   -- Không tạo đơn
   ok := false;
   begin perform public.create_order(jsonb_build_object('branch_id', v_cn01,

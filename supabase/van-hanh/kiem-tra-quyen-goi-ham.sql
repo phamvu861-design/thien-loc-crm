@@ -1,6 +1,6 @@
 -- CHỈ ĐỌC, không sửa gì. Kiểm tra trình duyệt (anon = chưa đăng nhập, authenticated = đã đăng nhập)
 -- có gọi được hàm nội bộ nào không. Chạy được trên cả project THỬ và THẬT.
--- Kết quả đúng: 1 dòng "OK" (25 RPC trước v1.5.0, 31 từ v1.5.0, 44 từ v1.6.0, 51 từ v1.7.0, 52 từ v1.8.0, 53 từ v1.9.0, 57 từ v1.11.0; giao diện được mở cho authenticated, anon không gọi được hàm nào).
+-- Kết quả đúng: 1 dòng "OK" (25 RPC trước v1.5.0, 31 từ v1.5.0, 44 từ v1.6.0, 51 từ v1.7.0, 52 từ v1.8.0, 53 từ v1.9.0, 57 từ v1.11.0, 62 từ v1.12.0; giao diện được mở cho authenticated, anon không gọi được hàm nào).
 with ham as (
   select p.oid::regprocedure::text as ten, p.proname,
          has_function_privilege('anon', p.oid, 'execute') as anon_goi_duoc,
@@ -23,7 +23,9 @@ with ham as (
     -- v1.9.0
     'quote_admin_revise',
     -- v1.11.0
-    'fb_can_see','fb_test_message','fb_lead_assign','fb_lead_update']) as proname
+    'fb_can_see','fb_test_message','fb_lead_assign','fb_lead_update',
+    -- v1.12.0
+    'partner_name','partner_options','customer_note_add','customer_note_update','source_report']) as proname
 ), loi as (
   select 'LỖ HỔNG' as ket_qua, ten as ham,
          case when anon_goi_duoc then 'chưa đăng nhập cũng gọi được' else 'người đã đăng nhập gọi được hàm nội bộ' end as chi_tiet
