@@ -73,9 +73,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare v_cn01 uuid := (select id from public.branches where code = 'CN01'); ok boolean;
 begin
-  if (select count(*) from public.orders) = 0 then raise exception 'LỖI KIỂM THỬ: đội lắp đặt không xem được đơn'; end if;
-  if (select count(*) from public.customers where name = 'Khách khảo sát') = 0 then
-    raise exception 'LỖI KIỂM THỬ: đội lắp đặt không xem được khách';
+  -- v1.13: đội lắp đặt (thuê ngoài) chỉ thấy đơn của khách có hợp đồng / lịch giao cho mình; ở đây chưa được giao gì.
+  if (select count(*) from public.orders) <> 0 then raise exception 'LỖI KIỂM THỬ: đội lắp đặt chưa được giao việc mà xem được đơn'; end if;
+  if (select count(*) from public.customers where name = 'Khách khảo sát') <> 0 then  -- v1.13: chưa được giao việc
+    raise exception 'LỖI KIỂM THỬ: đội lắp đặt chưa được giao việc mà xem được khách';
   end if;
   ok := false;
   begin perform public.customer_save(jsonb_build_object('name', 'Thử', 'branch_id', v_cn01));

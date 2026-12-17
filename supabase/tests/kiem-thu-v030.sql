@@ -24,6 +24,7 @@ insert into public.products(id, sku, name, unit, price, warranty_months) values
   ('20000000-0000-0000-0000-0000000000b1', 'TEST-PANEL', 'Tấm pin test 550W', 'tấm', 2500000, 144);
 insert into public.customers(id, code, name, branch_id) values
   ('30000000-0000-0000-0000-0000000000b1', 'KH-TEST-B1', 'Khách test B1', '10000000-0000-0000-0000-0000000000b1');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000b1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 set local role authenticated;
 
@@ -108,10 +109,12 @@ begin
   begin perform public.customer_set_stage('30000000-0000-0000-0000-0000000000b1', 'lost', null);
   exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'LỖI KIỂM THỬ: đội lắp đặt chuyển được giai đoạn khác'; end if;
-  perform public.customer_set_stage('30000000-0000-0000-0000-0000000000b1', 'accepted', 'Nghiệm thu xong');
-  if (select stage from public.customers where id = '30000000-0000-0000-0000-0000000000b1') <> 'accepted' then
-    raise exception 'LỖI KIỂM THỬ: đội lắp đặt không chuyển được sang Đã nghiệm thu';
-  end if;
+  -- v1.13: đội lắp đặt chỉ làm trên khách có hợp đồng / lịch giao cho mình (khách này chưa có HĐ) → bị chặn.
+  -- Trường hợp được giao: kiểm ở kiem-thu-v1130.sql.
+  ok := false;
+  begin perform public.customer_set_stage('30000000-0000-0000-0000-0000000000b1', 'accepted', 'Nghiệm thu xong');
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'LỖI KIỂM THỬ: đội lắp đặt chưa được giao việc mà nghiệm thu được'; end if;
 end $$;
 
 -- ===== BÁN HÀNG CN B2: không thấy, không sửa khách CN B1 =====

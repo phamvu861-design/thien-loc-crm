@@ -28,6 +28,7 @@ insert into public.products(id, sku, name, unit, price, cost, warranty_months) v
   ('20000000-0000-0000-0000-0000000000f3', 'TEST-INV-JB', 'Biến tần J-B', 'bộ', 12000000, 9000000, 60);
 insert into public.customers(id, code, name, branch_id, kind, address, stage) values
   ('30000000-0000-0000-0000-0000000000f1', 'KH-TEST-J1', 'Anh J1', '10000000-0000-0000-0000-0000000000f1', 'individual', '1 Đường J', 'quoted');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000f1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 create temp table _t(ten text primary key, id uuid);
 grant all on _t to authenticated;

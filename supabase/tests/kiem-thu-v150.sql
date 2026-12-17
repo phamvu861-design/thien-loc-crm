@@ -23,6 +23,7 @@ insert into public.products(id, sku, name, unit, price, warranty_months) values
 insert into public.customers(id, code, name, branch_id, kind, address, stage) values
   ('30000000-0000-0000-0000-0000000000a5', 'KH-TEST-G1', 'Công ty G1', '10000000-0000-0000-0000-0000000000a5', 'company', '5 Đường G', 'quoted'),
   ('30000000-0000-0000-0000-0000000000a6', 'KH-TEST-G2', 'Anh G2', '10000000-0000-0000-0000-0000000000a5', 'individual', '6 Đường G', 'quoted');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000b1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 create temp table _t(ten text primary key, id uuid);
 grant all on _t to authenticated;
@@ -114,6 +115,10 @@ begin
 end $$;
 
 -- ===== 4. Đội lắp đặt: ghi serial được, không lập phiếu giao; chi nhánh khác không thấy =====
+-- v1.13: đội lắp đặt chỉ làm trên hợp đồng giao cho mình → giao các HĐ của chi nhánh test cho đội lắp đặt b2
+reset role;
+update public.contracts set assignee_id = '00000000-0000-0000-0000-0000000000b2' where branch_id = '10000000-0000-0000-0000-0000000000a5';
+set local role authenticated;
 select pg_temp.dang('b2');
 do $$
 declare v_item bigint := (select id from public.delivery_items where delivery_id = pg_temp.hd('d2'));

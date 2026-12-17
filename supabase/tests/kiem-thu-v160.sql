@@ -22,6 +22,7 @@ insert into public.products(id, sku, name, unit, price, cost, warranty_months) v
   ('20000000-0000-0000-0000-0000000000c2', 'TEST-INV-F', 'Biến tần F', 'bộ', 10000000, 8000000, 60);
 insert into public.customers(id, code, name, branch_id, kind, address, stage) values
   ('30000000-0000-0000-0000-0000000000c1', 'KH-TEST-F1', 'Anh F1', '10000000-0000-0000-0000-0000000000c1', 'individual', '1 Đường F', 'quoted');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000c1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 create temp table _t(ten text primary key, id uuid);
 grant all on _t to authenticated;
@@ -110,7 +111,7 @@ do $$
 declare v uuid;
 begin
   v := public.partner_save('{"kind":"supplier","name":"NCC Hùng Việt F"}'); insert into _t values ('ncc', v);
-  v := public.partner_save('{"kind":"agent","name":"Đại lý F","default_percent":3}'); insert into _t values ('dl', v);
+  v := public.partner_save('{"kind":"agent","name":"Đại lý F","phone":"0911222333","default_percent":3}'); insert into _t values ('dl', v);
   v := public.partner_save('{"kind":"contractor","name":"Đội thi công F","rate_per_kwp":800000}'); insert into _t values ('doi', v);
   perform pg_temp.dang('c1');
   if pg_temp.loi('select public.partner_save(''{"kind":"supplier","name":"X"}'')') not like '%không có quyền%' then

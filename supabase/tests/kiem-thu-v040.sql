@@ -27,6 +27,7 @@ insert into public.products(id, sku, name, unit, price, warranty_months) values
 insert into public.customers(id, code, name, branch_id) values
   ('30000000-0000-0000-0000-0000000000c1', 'KH-TEST-C1', 'Khách C1', '10000000-0000-0000-0000-0000000000c1'),
   ('30000000-0000-0000-0000-0000000000c2', 'KH-TEST-C2', 'Khách C2', '10000000-0000-0000-0000-0000000000c1');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000c1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 set local role authenticated;
 -- ===== ADMIN nhập kho: 10 tấm pin, 1 inverter =====

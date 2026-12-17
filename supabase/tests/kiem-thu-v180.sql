@@ -10,6 +10,7 @@ update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00
 insert into public.user_branches values ('00000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000e1');
 insert into public.customers(id, code, name, branch_id, kind, address, stage) values
   ('30000000-0000-0000-0000-0000000000e1', 'KH-TEST-E1', 'Xưởng E1', '10000000-0000-0000-0000-0000000000e1', 'company', '1 KCN', 'new');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000e1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 insert into public.quotes(id, code, customer_id, title, status) values
   ('40000000-0000-0000-0000-0000000000e1', 'BG-TEST-E1', '30000000-0000-0000-0000-0000000000e1', 'Hệ có pin lưu trữ', 'draft');

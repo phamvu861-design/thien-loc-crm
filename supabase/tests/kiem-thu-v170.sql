@@ -23,6 +23,7 @@ insert into public.products(id, sku, name, unit, price, warranty_months) values
 insert into public.customers(id, code, name, branch_id, kind, address, stage) values
   ('30000000-0000-0000-0000-0000000000d1', 'KH-TEST-S1', 'Anh S1', '10000000-0000-0000-0000-0000000000d1', 'individual', '1 Đường S', 'new'),
   ('30000000-0000-0000-0000-0000000000d2', 'KH-TEST-S2', 'Chị S2', '10000000-0000-0000-0000-0000000000d1', 'individual', '2 Đường S', 'new');
+update public.customers set owner_id = '00000000-0000-0000-0000-0000000000d1' where code like 'KH-TEST-%' and owner_id is null; -- v1.13: khách có người phụ trách
 
 create temp table _t(ten text primary key, id uuid);
 grant all on _t to authenticated;
@@ -117,7 +118,8 @@ end $$;
 select pg_temp.dang('d3');
 do $$
 begin
-  if (select count(*) from public.surveys where id = pg_temp.id('ks')) <> 1 then raise exception 'LỖI KIỂM THỬ: đội lắp đặt không xem được khảo sát'; end if;
+  -- v1.13: đội lắp đặt chỉ thấy khách có hợp đồng / lịch giao cho mình (ở đây chưa được giao)
+  if (select count(*) from public.surveys where id = pg_temp.id('ks')) <> 0 then raise exception 'LỖI KIỂM THỬ: đội lắp đặt chưa được giao mà xem được khảo sát'; end if;
   if pg_temp.loi('select public.survey_save(''{"customer_id":"30000000-0000-0000-0000-0000000000d2"}'')') not like '%không có quyền%' then
     raise exception 'LỖI KIỂM THỬ: đội lắp đặt lập được phiếu khảo sát';
   end if;

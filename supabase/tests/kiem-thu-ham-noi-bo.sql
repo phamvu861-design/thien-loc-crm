@@ -74,7 +74,9 @@ begin
       'survey_save', 'survey_save_design', 'survey_file_add', 'survey_file_delete', 'survey_delete', 'quote_set_survey',
       'solar_settings_save', 'quote_energy_save', 'quote_admin_revise',
       'fb_can_see', 'fb_test_message', 'fb_lead_assign', 'fb_lead_update',
-      'partner_name', 'partner_options', 'customer_note_add', 'customer_note_update', 'source_report');
+      'partner_name', 'partner_options', 'customer_note_add', 'customer_note_update', 'source_report',
+      'is_team_lead', 'can_see_owner', 'can_see_customer', 'can_use_partner', 'source_partner_save', 'source_partner_get',
+      'partner_transfer', 'customer_transfer', 'team_save', 'team_set_member');
   if v_la is not null then raise exception 'LỖI KIỂM THỬ: authenticated gọi được hàm ngoài danh sách RPC: %', v_la; end if;
 end $$;
 

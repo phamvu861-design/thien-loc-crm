@@ -113,10 +113,11 @@ begin
 end $$;
 -- khách cũ (chưa rõ nguồn) gắn đại lý đã ngừng: sửa vẫn giữ được đại lý đó
 reset role;
-insert into public.customers(id, code, name, branch_id, source, source_partner_id) values
-  ('30000000-0000-0000-0000-000000000093', 'KH-T93', 'Khách đại lý ngừng', '10000000-0000-0000-0000-000000000091', 'agent', '40000000-0000-0000-0000-000000000093');
-insert into public.customers(id, code, name, branch_id) values
-  ('30000000-0000-0000-0000-000000000094', 'KH-T94', 'Khách cũ chưa rõ', '10000000-0000-0000-0000-000000000091');
+insert into public.customers(id, code, name, branch_id, source, source_partner_id, owner_id) values
+  ('30000000-0000-0000-0000-000000000093', 'KH-T93', 'Khách đại lý ngừng', '10000000-0000-0000-0000-000000000091', 'agent', '40000000-0000-0000-0000-000000000093',
+   '00000000-0000-0000-0000-000000000091');
+insert into public.customers(id, code, name, branch_id, owner_id) values
+  ('30000000-0000-0000-0000-000000000094', 'KH-T94', 'Khách cũ chưa rõ', '10000000-0000-0000-0000-000000000091', '00000000-0000-0000-0000-000000000091');
 -- hàm cũ ghi 'facebook' → Marketing / Facebook
 insert into public.customers(id, code, name, branch_id, source) values
   ('30000000-0000-0000-0000-000000000095', 'KH-T95', 'Khách FB', '10000000-0000-0000-0000-000000000091', 'facebook');
@@ -158,8 +159,8 @@ end $$;
 do $$
 declare e text; n1 bigint; n2 bigint;
 begin
-  -- đội lắp đặt cùng chi nhánh ghi chú được
-  perform pg_temp.dang('94');
+  -- Quản lý cùng chi nhánh ghi chú được (v1.13: đội lắp đặt chỉ làm trên khách được giao)
+  perform pg_temp.dang('93');
   n1 := public.customer_note_add(pg_temp.id('kh'), '  Khách dặn gọi sau 17h  ');
   if (select body from public.customer_notes where id = n1) <> 'Khách dặn gọi sau 17h' then raise exception 'LỖI KIỂM THỬ 4a'; end if;
   e := pg_temp.loi(format('select public.customer_note_add(%L, %L)', pg_temp.id('kh'), '   '));
@@ -172,15 +173,18 @@ begin
   if e not like 'Không tìm thấy khách hàng%' then raise exception 'LỖI KIỂM THỬ 4d: %', e; end if;
   if exists (select 1 from public.customer_notes where customer_id = pg_temp.id('kh')) then raise exception 'LỖI KIỂM THỬ 4e: thấy ghi chú CN khác'; end if;
   if exists (select 1 from public.customer_overview where id = pg_temp.id('kh')) then raise exception 'LỖI KIỂM THỬ 4f: thấy khách CN khác'; end if;
-  -- sales khác cùng chi nhánh: thấy, nhưng không sửa ghi chú của người khác
+  -- v1.13: nhân viên Bán hàng khác cùng chi nhánh không thấy khách của người khác
   perform pg_temp.dang('96');
-  if (select last_note || '|' || last_note_by from public.customer_overview where id = pg_temp.id('kh')) <> 'Khách dặn gọi sau 17h|Lắp đặt 91' then
-    raise exception 'LỖI KIỂM THỬ 4g: ghi chú mới nhất sai';
+  if exists (select 1 from public.customer_overview where id = pg_temp.id('kh')) then raise exception 'LỖI KIỂM THỬ 4g: thấy khách của nhân viên khác'; end if;
+  -- người phụ trách thấy ghi chú mới nhất nhưng không sửa ghi chú của người khác
+  perform pg_temp.dang('91');
+  if (select last_note || '|' || last_note_by from public.customer_overview where id = pg_temp.id('kh')) <> 'Khách dặn gọi sau 17h|Quản lý 91' then
+    raise exception 'LỖI KIỂM THỬ 4g2: ghi chú mới nhất sai';
   end if;
   e := pg_temp.loi(format('select public.customer_note_update(%s, %L)', n1, 'sửa bậy'));
   if e not like 'Chỉ sửa / xoá được ghi chú của mình%' then raise exception 'LỖI KIỂM THỬ 4h: %', e; end if;
   -- người ghi sửa trong 24 giờ
-  perform pg_temp.dang('94');
+  perform pg_temp.dang('93');
   perform public.customer_note_update(n1, 'Khách dặn gọi sau 17h30');
   if (select body || ':' || (updated_at is not null) from public.customer_notes where id = n1) <> 'Khách dặn gọi sau 17h30:true' then
     raise exception 'LỖI KIỂM THỬ 4i';
@@ -197,7 +201,7 @@ set local role authenticated;
 do $$
 declare e text; n1 bigint := current_setting('t.n1')::bigint;
 begin
-  perform pg_temp.dang('94');
+  perform pg_temp.dang('93');
   e := pg_temp.loi(format('select public.customer_note_update(%s, %L)', n1, 'sửa muộn'));
   if e not like 'Chỉ sửa / xoá được ghi chú của mình%' then raise exception 'LỖI KIỂM THỬ 4l: %', e; end if;
   perform pg_temp.dang('90');
@@ -298,14 +302,17 @@ begin
     raise exception 'LỖI KIỂM THỬ 6c: %', r->'channels';
   end if;
   if ((r->'totals'->'agent'->>'customers')::int) <> 2 then raise exception 'LỖI KIỂM THỬ 6d: %', r->'totals'; end if;
-  -- Quản lý: thấy số khách, không thấy tiền hoa hồng; Bán hàng: không gọi được
+  -- Quản lý: thấy số khách, không thấy tiền hoa hồng; Bán hàng (v1.13): chỉ thống kê khách mình; Lắp đặt: không gọi được
   perform pg_temp.dang('93');
   r := public.source_report(current_date - 1, current_date + 1);
   select x into a from jsonb_array_elements(r->'partners') x where x->>'name' = 'Đại lý A';
   if (a->>'customers')::int <> 1 or a->>'commission' is not null then raise exception 'LỖI KIỂM THỬ 6e: %', a; end if;
-  perform pg_temp.dang('91');
+  perform pg_temp.dang('96');
+  r := public.source_report(current_date - 1, current_date + 1);
+  if coalesce((r->'totals'->'agent'->>'customers')::int, 0) <> 0 then raise exception 'LỖI KIỂM THỬ 6f: sales 96 thấy khách người khác %', r->'totals'; end if;
+  perform pg_temp.dang('94');
   e := pg_temp.loi('select public.source_report(current_date, current_date)');
-  if e is null then raise exception 'LỖI KIỂM THỬ 6f: bán hàng xem được thống kê'; end if;
+  if e is null then raise exception 'LỖI KIỂM THỬ 6g: lắp đặt xem được thống kê'; end if;
 end $$;
 
 -- ===== 7. Hoạt động gần đây (Tổng quan) =====
