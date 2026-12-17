@@ -4,3 +4,8 @@
 SUPABASE_URL=https://pirdmoqptphvfdfkaupt.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_abFhUauR9Jkg3dJDSzVaSw_MyLrPD_N
 SUPABASE_SECRET_KEY=sb_secret_KHOA-BI-MAT-CUA-PROJECT-THU
+# v1.11 Marketing Facebook (không bắt buộc khi chạy trên máy). Trên Cloudflare đặt bằng wrangler secret put … --env thu
+# FB_VERIFY_TOKEN=chuoi-tu-dat
+# FB_APP_SECRET=app-secret-cua-ung-dung-meta
+# FB_PAGE_TOKEN=ma-truy-cap-fanpage
+# FB_PAGE_ID=so-id-fanpage

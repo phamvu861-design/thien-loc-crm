@@ -367,3 +367,16 @@ table.kv td:first-child { width: 68%; }
 /* v1.9 · Điều chỉnh báo giá đã chốt */
 .bg-dc-note { background: #fff7e6; border: 1px solid #f0c36d; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
 .bg-dc-note .field { margin-top: 8px; }
+
+/* v1.11 Marketing Facebook */
+.fb-head { margin-bottom: 8px; }
+button.link.fb-tin { text-align: left; margin-top: 0; white-space: normal; }
+.fb-chat { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 4px; }
+.fb-msg { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #f0f2f5; white-space: pre-wrap; }
+.fb-msg.out { align-self: flex-end; background: #e7f0ff; }
+.fb-toast { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px));
+  background: #fff; border: 1px solid var(--line); border-left: 4px solid #1877f2; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 12px 14px; }
+.fb-toast.gap { border-left-color: var(--danger); }
+.fb-toast-body { white-space: pre-line; margin: 6px 0 10px; color: var(--muted); }
+@media print { .fb-toast { display: none; } }

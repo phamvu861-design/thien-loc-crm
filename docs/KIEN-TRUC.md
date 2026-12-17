@@ -297,3 +297,18 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
   `contract_sign`, `quote_admin_revise`: nhận thêm `vat_mode`, `vat_rate` (không gửi = giữ như cũ). Báo giá đã chốt chỉ đổi VAT qua
   `quote_admin_revise` (admin).
 - Giao diện: `src/lib/vat.js` (`tinhVat`, `vatBaoGia`, `nhanThue`); `vatHopDong(d)` trong `HopDongIn.jsx`. Giá danh mục sản phẩm coi là đã gồm VAT.
+
+## v1.11 · Marketing Facebook
+- Bảng `fb_leads` (mỗi người nhắn Fanpage 1 dòng theo `psid`; `phone` dạng 0xxxxxxxxx, `phone_at`, `status` new / assigned / contacted / won / lost,
+  `assigned_to`, `customer_id`) và `fb_messages` (`mid` duy nhất để Facebook gửi lại không bị trùng; `direction` in / out).
+  RLS: `fb_can_see(branch, assigned_to)` — Quản trị / Quản lý / Marketing theo chi nhánh; người được giao thấy khách của mình.
+- `customers.source` ('facebook'), `customers.owner_id` (người phụ trách).
+- `fb_ingest(p)`: **chỉ `service_role`** (Worker). Tạo / cập nhật người nhắn, lưu tin, tìm SĐT bằng `fb_find_phones` (nội bộ).
+  Không có `mid` = chỉ cập nhật tên. Trả `{lead_id, new_phone, need_name}`.
+- RPC giao diện: `fb_test_message(p)` (admin, tin thử psid `thu-…`), `fb_lead_assign(id, user, note)` (admin, manager: tạo / gắn khách hàng,
+  SĐT trùng → gắn khách cũ, không đổi người phụ trách cũ), `fb_lead_update(id, status, note)` (người được giao hoặc admin / manager; `lost` bắt buộc lý do;
+  `new` = bỏ giao, chỉ admin / manager). Kiểm tra quyền: **57** hàm.
+- Worker `/api/fb/webhook`: GET xác minh (`FB_VERIFY_TOKEN`), POST kiểm tra `X-Hub-Signature-256` bằng `FB_APP_SECRET`, chỉ nhận `entry.messaging[].message`
+  (bỏ báo đã xem), lọc `FB_PAGE_ID` nếu có, lấy tên qua Graph API bằng `FB_PAGE_TOKEN`. Lỗi lưu → trả 500 để Facebook gửi lại.
+- Giao diện: `src/pages/MarketingFacebook.jsx`; `src/components/ThongBaoFacebook.jsx` (`useThongBaoFacebook`: kiểm tra mỗi phút, khung báo,
+  tiếng, Notification của trình duyệt; nhắc quá `PHUT_GIAO` = 15 phút chưa giao / `GIO_LIEN_HE` = 2 giờ chưa liên hệ).

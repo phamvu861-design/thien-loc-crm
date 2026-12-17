@@ -90,12 +90,83 @@ async function users(request, env) {
   return fail('Thao tác không hỗ trợ.')
 }
 
+// ---------- /api/fb/webhook: Facebook gửi tin nhắn Fanpage (v1.11) ----------
+// Khoá cần đặt bằng wrangler secret put (không ghi vào mã):
+//   FB_VERIFY_TOKEN : chuỗi tự đặt, dán giống hệt vào ô "Verify token" khi khai báo Webhook trên Meta
+//   FB_APP_SECRET   : "App secret" của ứng dụng Meta (để kiểm tra tin đúng là Facebook gửi)
+//   FB_PAGE_TOKEN   : mã truy cập Fanpage (không bắt buộc; có thì lấy được tên người nhắn)
+//   FB_PAGE_ID      : (không bắt buộc) chỉ nhận tin của Fanpage này
+const enc = new TextEncoder()
+async function dungChuKy(raw, header, secret) {
+  const m = /^sha256=([0-9a-f]{64})$/i.exec(header || '')
+  if (!m) return false
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(raw)))
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const nhan = m[1].toLowerCase()
+  let khac = 0
+  for (let i = 0; i < hex.length; i++) khac |= hex.charCodeAt(i) ^ nhan.charCodeAt(i)
+  return khac === 0
+}
+
+async function layTenFacebook(psid, env) {
+  if (!env.FB_PAGE_TOKEN || !/^\d+$/.test(psid)) return null
+  try {
+    const r = await fetch(`https://graph.facebook.com/v21.0/${psid}?fields=name,first_name,last_name&access_token=${encodeURIComponent(env.FB_PAGE_TOKEN)}`)
+    if (!r.ok) return null
+    const u = await r.json()
+    return u.name || [u.last_name, u.first_name].filter(Boolean).join(' ') || null
+  } catch {
+    return null
+  }
+}
+
+async function fbWebhook(request, env, url) {
+  // Facebook kiểm tra địa chỉ khi khai báo Webhook
+  if (request.method === 'GET') {
+    if (!env.FB_VERIFY_TOKEN) return new Response('Máy chủ chưa đặt FB_VERIFY_TOKEN.', { status: 500 })
+    if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === env.FB_VERIFY_TOKEN) {
+      return new Response(url.searchParams.get('hub.challenge') || '', { status: 200 })
+    }
+    return new Response('Sai mã xác minh.', { status: 403 })
+  }
+  if (request.method !== 'POST') return fail('Không hỗ trợ.', 405)
+  if (!env.FB_APP_SECRET) return fail('Máy chủ chưa đặt FB_APP_SECRET.', 500)
+  const raw = await request.text()
+  if (!(await dungChuKy(raw, request.headers.get('X-Hub-Signature-256'), env.FB_APP_SECRET))) {
+    return fail('Sai chữ ký Facebook.', 401)
+  }
+  const body = JSON.parse(raw)
+  if (body.object !== 'page') return json({ ok: true })
+  const { admin } = clients(env, '')
+  for (const entry of body.entry || []) {
+    if (env.FB_PAGE_ID && String(entry.id) !== String(env.FB_PAGE_ID)) continue
+    for (const ev of entry.messaging || []) {
+      const m = ev.message
+      if (!m || !m.mid) continue // bỏ qua báo đã xem / đã nhận
+      const echo = !!m.is_echo
+      const psid = String((echo ? ev.recipient?.id : ev.sender?.id) || '')
+      if (!psid) continue
+      const tep = (m.attachments || []).map((a) => a.type).filter(Boolean)
+      const text = m.text || (tep.length ? '[Gửi ' + tep.join(', ') + ']' : '')
+      const { data, error } = await admin.rpc('fb_ingest', { p: { psid, mid: m.mid, text, time: ev.timestamp, echo } })
+      if (error) throw new Error('Lưu tin Facebook lỗi: ' + error.message) // trả 500 để Facebook gửi lại
+      if (data?.need_name) {
+        const name = await layTenFacebook(psid, env)
+        if (name) await admin.rpc('fb_ingest', { p: { psid, name } })
+      }
+    }
+  }
+  return json({ ok: true })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     try {
       if (url.pathname === '/api/health') return json({ ok: true, time: new Date().toISOString() })
       if (url.pathname === '/api/users' && request.method === 'POST') return await users(request, env)
+      if (url.pathname === '/api/fb/webhook') return await fbWebhook(request, env, url)
       if (url.pathname.startsWith('/api/')) return fail('Không có API này.', 404)
       return env.ASSETS.fetch(request)
     } catch (e) {

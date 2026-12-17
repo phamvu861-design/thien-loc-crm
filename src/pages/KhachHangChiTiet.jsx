@@ -18,7 +18,7 @@ export default function KhachHangChiTiet({ param: id }) {
   const me = useMe()
   const [edit, setEdit] = useState(false)
   const [ver, setVer] = useState(0) // tăng để các phần tải lại sau khi thay đổi
-  const cust = useLoad(() => select('customers', '*, branches(name)', (x) => x.eq('id', id).maybeSingle()), [id])
+  const cust = useLoad(() => select('customers', '*, branches(name), owner:profiles!customers_owner_id_fkey(full_name)', (x) => x.eq('id', id).maybeSingle()), [id])
   const c = cust.data
   const reloadAll = () => { setVer((v) => v + 1); cust.reload() }
   const [prefill, setPrefill] = useState(null)
@@ -38,6 +38,7 @@ export default function KhachHangChiTiet({ param: id }) {
         {c.email && <div><span className="muted">Email</span><b>{c.email}</b></div>}
         {c.id_number && <div><span className="muted">CCCD</span><b>{c.id_number}</b></div>}
         {c.representative && <div><span className="muted">Người đại diện</span><b>{c.representative}{c.rep_title && ' – ' + c.rep_title}</b></div>}
+        {(c.owner || c.source) && <div><span className="muted">Phụ trách</span><b>{c.owner?.full_name || '—'}{c.source === 'facebook' && <span className="tag">Facebook</span>}</b></div>}
         {(c.contact_name || c.contact_phone) && <div><span className="muted">Người liên hệ</span><b>{[c.contact_name, c.contact_phone].filter(Boolean).join(' · ')}</b></div>}
         <div><span className="muted">Địa chỉ</span><b>{c.address || '—'}</b></div>
         {c.note && <div><span className="muted">Ghi chú</span><b>{c.note}</b></div>}

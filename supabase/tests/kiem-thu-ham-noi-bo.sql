@@ -72,7 +72,8 @@ begin
       'fund_save', 'fund_transfer', 'finance_settings_save', 'partner_save', 'purchase_create', 'purchase_void',
       'commission_save', 'commission_delete', 'install_save', 'expense_create', 'expense_void', 'contract_profit', 'finance_report',
       'survey_save', 'survey_save_design', 'survey_file_add', 'survey_file_delete', 'survey_delete', 'quote_set_survey',
-      'solar_settings_save', 'quote_energy_save', 'quote_admin_revise');
+      'solar_settings_save', 'quote_energy_save', 'quote_admin_revise',
+      'fb_can_see', 'fb_test_message', 'fb_lead_assign', 'fb_lead_update');
   if v_la is not null then raise exception 'LỖI KIỂM THỬ: authenticated gọi được hàm ngoài danh sách RPC: %', v_la; end if;
 end $$;
 

@@ -21,6 +21,8 @@ import TaiChinh from './pages/TaiChinh'
 import { lazy, Suspense } from 'react'
 const ThietKe3D = lazy(() => import('./pages/ThietKe3D'))
 import BaoCaoTaiChinh from './pages/BaoCaoTaiChinh'
+import MarketingFacebook from './pages/MarketingFacebook'
+import { useThongBaoFacebook } from './components/ThongBaoFacebook'
 
 // Danh sách trang. roles: vai trò được thấy trang (bỏ trống = mọi người).
 // Ẩn menu chỉ để gọn giao diện; QUYỀN THẬT được kiểm tra trong database.
@@ -34,6 +36,7 @@ const PAGES = [
   { path: 'thu-chi', label: 'Thu – chi', el: TaiChinh, roles: ['admin', 'accountant'] },
   { path: 'bao-cao-tc', label: 'Báo cáo tài chính', el: BaoCaoTaiChinh, roles: ['admin'] },
   { path: 'khach-hang', label: 'Khách hàng', el: KhachHang },
+  { path: 'marketing-facebook', label: 'Marketing Facebook', el: MarketingFacebook, roles: ['admin', 'manager', 'marketing', 'sales'], badge: 'fb' },
   { path: 'san-pham', label: 'Sản phẩm & kho', el: SanPham },
   { path: 'nhan-su', label: 'Nhân sự', el: NhanSu, roles: ['admin'] },
   { path: 'chi-nhanh', label: 'Chi nhánh', el: ChiNhanh, roles: ['admin'] },
@@ -65,6 +68,7 @@ export default function App() {
   const [due, setDue] = useState(0) // số lịch bảo trì cần nhắc (quá hạn + 7 ngày tới)
   const [duyet, setDuyet] = useState(0) // quản lý: báo giá chờ duyệt; nhân viên: báo giá của mình bị trả lại
   const path = useHashPath()
+  const fb = useThongBaoFacebook(me) // v1.11: khách Facebook để lại SĐT
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -149,6 +153,7 @@ export default function App() {
               <a key={p.path} href={'#/' + p.path} className={p === page || p.path === page.menu ? 'active' : ''} onClick={() => setMenuOpen(false)}>
                 {p.label}
                 {p.badge === 'bao-tri' && due > 0 && <span className="badge" title="Quá hạn hoặc trong 7 ngày tới">{due}</span>}
+                {p.badge === 'fb' && fb.dem > 0 && <span className="badge" title={me.role === 'sales' ? 'Khách Facebook được giao, chưa liên hệ' : 'Khách Facebook có SĐT chưa giao'}>{fb.dem}</span>}
                 {p.badge === 'duyet' && duyet > 0 && <span className="badge" title={['admin', 'manager'].includes(me.role) ? 'Báo giá / hợp đồng chờ duyệt' : 'Báo giá / hợp đồng bị trả lại'}>{duyet}</span>}
               </a>
             ))}
@@ -163,6 +168,7 @@ export default function App() {
           <button className="menu-btn ghost" onClick={() => setMenuOpen(!menuOpen)}>☰ Menu</button>
           <Page param={param} />
         </main>
+        {fb.khung}
       </div>
     </MeContext.Provider>
   )
