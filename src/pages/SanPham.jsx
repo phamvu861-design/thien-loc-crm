@@ -6,6 +6,7 @@ import { money, num, warranty } from '../lib/format'
 import { timVaXep } from '../lib/timKiem'
 import { productImageUrl } from '../lib/sanPham'
 import ChonSanPham from '../components/ChonSanPham'
+import { DEVICE_LABEL, DEVICE_UNIT, soVN } from '../lib/thietBi'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 
 export default function SanPham() {
@@ -25,11 +26,13 @@ export default function SanPham() {
   const [q, setQ] = useState('')
   const [hang, setHang] = useState('')
   const [trangThai, setTrangThai] = useState('')
+  const [loai, setLoai] = useState('')
   const dsHang = useMemo(() => [...new Set((products.data || []).map((p) => p.brand).filter(Boolean))].sort(), [products.data])
   const rows = useMemo(() => {
     return timVaXep(q, products.data, ['sku', 'name', 'brand', 'model']).filter((p) => (!hang || p.brand === hang)
-      && (!trangThai || (trangThai === 'on' ? p.active : !p.active)))
-  }, [products.data, q, hang, trangThai])
+      && (!trangThai || (trangThai === 'on' ? p.active : !p.active))
+      && (!loai || (loai === 'none' ? !p.device_kind : loai === 'nopower' ? p.device_kind && !p.rated_power : p.device_kind === loai)))
+  }, [products.data, q, hang, trangThai, loai])
 
   return (
     <section>
@@ -57,7 +60,15 @@ export default function SanPham() {
             <option value="off">Ngừng bán</option>
           </select>
         </Field>
-        {(q || hang || trangThai) && <button className="ghost" onClick={() => { setQ(''); setHang(''); setTrangThai('') }}>Xoá lọc</button>}
+        <Field label="Loại thiết bị">
+          <select value={loai} onChange={(e) => setLoai(e.target.value)}>
+            <option value="">Tất cả</option>
+            {Object.entries(DEVICE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="none">Khác / chưa phân loại</option>
+            <option value="nopower">Thiếu công suất</option>
+          </select>
+        </Field>
+        {(q || hang || trangThai || loai) && <button className="ghost" onClick={() => { setQ(''); setHang(''); setTrangThai(''); setLoai('') }}>Xoá lọc</button>}
       </div>
       {products.data && <p className="muted small">Hiện {rows.length} / {products.data.length} sản phẩm</p>}
       <Status loading={products.loading} error={products.error} />
@@ -65,6 +76,9 @@ export default function SanPham() {
         <Table rows={rows} onRowClick={setInfo} empty="Không có sản phẩm nào khớp. Thử bớt từ hoặc gõ không dấu." columns={[
           { key: 'sku', label: 'Mã' },
           { key: 'name', label: 'Tên hàng', render: (r) => <>{r.name} {!r.active && <span className="tag red">Ngừng bán</span>}</> },
+          { key: 'loai', label: 'Loại', render: (r) => (r.device_kind
+            ? <>{DEVICE_LABEL[r.device_kind]}{r.rated_power ? <div className="muted small">{soVN(r.rated_power)} {DEVICE_UNIT[r.device_kind]}</div> : <div className="small debt-text">thiếu công suất</div>}</>
+            : <span className="muted">—</span>) },
           { key: 'brand', label: 'Hãng / Model', render: (r) => [r.brand, r.model].filter(Boolean).join(' · ') },
           { key: 'unit', label: 'ĐVT' },
           { key: 'price', label: 'Giá bán', align: 'right', render: (r) => money(r.price) },
@@ -121,14 +135,15 @@ function SuaSanPham({ value, onClose, onSaved }) {
   const preview = file ? URL.createObjectURL(file) : productImageUrl(f.image_path)
 
   async function save() {
-    const id = await rpc('product_save', { p: f })
+    const g = { ...f, device_kind: f.device_kind || '', rated_power: f.device_kind ? f.rated_power ?? '' : '' } // "Khác" thì bỏ công suất
+    const id = await rpc('product_save', { p: g })
     if (file) {
       if (file.size > 5 * 1024 * 1024) throw new Error('Ảnh quá 5 MB. Hãy chọn ảnh nhỏ hơn.')
       const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
       const path = `${id}/${Date.now()}.${ext}`
       const { error } = await supabase.storage.from('san-pham').upload(path, file, { contentType: file.type || undefined })
       if (error) throw new Error('Đã lưu sản phẩm nhưng không tải được ảnh: ' + error.message)
-      await rpc('product_save', { p: { ...f, id, image_path: path } })
+      await rpc('product_save', { p: { ...g, id, image_path: path } })
     }
     onSaved()
   }
@@ -145,6 +160,16 @@ function SuaSanPham({ value, onClose, onSaved }) {
         <Field label="Hãng"><input value={f.brand || ''} onChange={set('brand')} placeholder="VD: JA Solar" /></Field>
         <Field label="Model"><input value={f.model || ''} onChange={set('model')} placeholder="VD: JAM72S30-550/MR" /></Field>
         <Field label="Xuất xứ"><input value={f.origin || ''} onChange={set('origin')} placeholder="VD: Trung Quốc" /></Field>
+        <Field label="Loại thiết bị (để báo giá tự tính)">
+          <select value={f.device_kind || ''} onChange={set('device_kind')}>
+            <option value="">Khác (phụ kiện, công lắp…)</option>
+            {Object.entries(DEVICE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </Field>
+        {f.device_kind && <Field label={'Công suất (' + DEVICE_UNIT[f.device_kind] + ')'}>
+          <input type="number" step="0.01" min="0" value={f.rated_power ?? ''} onChange={set('rated_power')}
+            placeholder={{ panel: 'VD: 640', inverter: 'VD: 10', hybrid: 'VD: 6', battery: 'VD: 16' }[f.device_kind]} />
+        </Field>}
         {f.id && <label className="check"><input type="checkbox" checked={f.active} onChange={set('active')} /> Đang bán</label>}
         <Field label="Thông số kỹ thuật (mỗi dòng một thông số)" wide>
           <textarea rows="4" value={f.specs || ''} onChange={set('specs')} placeholder={'Công suất 550W\nHiệu suất 21,3%\nKích thước 2278 × 1134 × 35 mm'} />

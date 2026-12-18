@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { THUE_SUAT, tinhVat } from '../lib/vat'
 import { rpc, select } from '../lib/api'
 import { money, today, addDays } from '../lib/format'
 import { useLoad, Field, Modal, ActionButton } from '../components/ui'
 import { specLine } from './SanPham'
 import ChonSanPham from '../components/ChonSanPham'
+import { tinhHe, soVN } from '../lib/thietBi'
 
 // Form lập / sửa báo giá. v1.10: chọn đơn giá đã gồm VAT (mặc định) hoặc chưa gồm VAT (tách thuế).
 // revise = Quản trị điều chỉnh báo giá đã chốt / đã ký HĐ (v1.9): bắt buộc lý do, giữ id dòng cũ, gọi quote_admin_revise.
@@ -18,15 +19,27 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
     vat_rate: value.vat_mode === 'excluded' ? Number(value.vat_rate) : 8,
   })
   const [reason, setReason] = useState('')
+  // v1.14: công suất hệ / tiêu đề tự tính theo thiết bị; người dùng gõ tay thì giữ số gõ tay (nút "Tính lại" để quay về tự tính)
+  const [autoCap, setAutoCap] = useState(value.capacity_kwp == null || value.capacity_kwp === '')
+  const [autoTitle, setAutoTitle] = useState(!value.title)
   const [items, setItems] = useState((value.items || []).map((i) => ({
     id: revise ? i.id : undefined, product_id: i.product_id || '', description: i.description, unit: i.unit,
     qty: Number(i.qty), price: Number(i.price), warranty_months: i.warranty_months || 0, spec_line: i.spec_line || '',
   })))
   const [survey, setSurvey] = useState(value.survey_id || '')
   const surveys = useLoad(() => select('surveys', 'id, code, survey_date, kwp, panel_count', (x) => x.eq('customer_id', customer.id).order('survey_date', { ascending: false })), [customer.id])
-  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months, brand, model, origin, specs, image_path', (x) => x.eq('active', true).order('name')), [])
+  const products = useLoad(() => select('products', 'id, sku, name, unit, price, warranty_months, brand, model, origin, specs, image_path, device_kind, rated_power', (x) => x.eq('active', true).order('name')), [])
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const he = tinhHe(items, products.data)
+  useEffect(() => {
+    setF((x) => {
+      const n = { ...x }
+      if (autoCap && he.kwp != null) n.capacity_kwp = he.kwp
+      if (autoTitle && he.title) n.title = he.title
+      return n.capacity_kwp === x.capacity_kwp && n.title === x.title ? x : n
+    })
+  }, [he.kwp, he.title, autoCap, autoTitle])
   const upd = (i, patch) => setItems(items.map((it, k) => (k === i ? { ...it, ...patch } : it)))
   const move = (i, d) => {
     const j = i + d
@@ -113,8 +126,14 @@ export default function BaoGiaForm({ customer, value, onClose, onSaved, revise }
         </Field>
       </div>}
       <div className="form-grid">
-        <Field label="Phương án / tiêu đề"><input placeholder="VD: Hệ hòa lưới 5,5 kWp" value={f.title} onChange={set('title')} /></Field>
-        <Field label="Công suất hệ (kWp)"><input type="number" step="0.01" min="0" value={f.capacity_kwp} onChange={set('capacity_kwp')} /></Field>
+        <Field label={'Phương án / tiêu đề' + (autoTitle && he.title ? ' (tự đặt theo thiết bị)' : '')}>
+          <input placeholder="VD: Hệ hòa lưới 5,5 kWp" value={f.title} onChange={(e) => { setAutoTitle(false); set('title')(e) }} />
+          {!autoTitle && he.title && he.title !== f.title && <button type="button" className="link" onClick={() => setAutoTitle(true)}>Đặt lại: {he.title}</button>}
+        </Field>
+        <Field label={'Công suất hệ (kWp)' + (autoCap && he.kwp != null ? ' (tự tính theo tấm pin)' : '')}>
+          <input type="number" step="0.01" min="0" value={f.capacity_kwp} onChange={(e) => { setAutoCap(false); set('capacity_kwp')(e) }} />
+          {!autoCap && he.kwp != null && Number(f.capacity_kwp) !== he.kwp && <button type="button" className="link" onClick={() => setAutoCap(true)}>Tính lại: {soVN(he.kwp)} kWp</button>}
+        </Field>
         <Field label="Ngày báo giá"><input type="date" disabled={revise} value={f.quote_date} onChange={(e) => setF({ ...f, quote_date: e.target.value, valid_until: addDays(e.target.value, 15) })} /></Field>
         <Field label="Hiệu lực đến"><input type="date" disabled={revise} value={f.valid_until} onChange={set('valid_until')} /></Field>
         {!revise && surveys.data?.length > 0 && <Field label="Theo phiếu khảo sát (in bản vẽ 3D + hiệu quả)">

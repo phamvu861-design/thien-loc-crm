@@ -335,6 +335,15 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
 Kiểm tra quyền: **62** hàm. Giao diện: `src/lib/nguonKhach.jsx` (`SOURCE_LABEL`, `CHANNEL_LABEL`, `NguonTag`), `src/components/GhiChuKhach.jsx`,
 `src/pages/DaiLyCtv.jsx` (`#/dai-ly-ctv`), khối `KhachCapNhat` trong `TongQuan.jsx`, cột mới ở `KhachHang.jsx` (đọc `customer_overview`).
 
+## v1.14 · Loại thiết bị + công suất sản phẩm, báo giá tự tính kWp và tiêu đề
+- `products.device_kind` (`panel` | `inverter` | `hybrid` | `battery` | null = khác) và `products.rated_power numeric(10,2) > 0`
+  (đơn vị theo loại: tấm pin Wp, biến tần kW, pin lưu trữ kWh). Migration tự điền cho sản phẩm đang có (chỉ chỗ `device_kind` còn trống)
+  theo tên + thông số; trang Sản phẩm có lọc "Khác / chưa phân loại", "Thiếu công suất".
+- `product_save(p)` nhận thêm `device_kind`, `rated_power` (chuỗi rỗng = xoá; không gửi khoá thì giữ giá trị cũ).
+- Giao diện `src/lib/thietBi.js` → `tinhHe(items, products)`: kWp = Σ(SL tấm × Wp)/1000; kW = Σ biến tần; kWh = Σ pin;
+  có pin lưu trữ ⇒ "Hệ lưu trữ", ngược lại "Hệ hòa lưới". `BaoGiaForm` tự điền `capacity_kwp`, `title` khi còn ở chế độ tự động
+  (báo giá mới hoặc ô trống); gõ tay thì giữ, nút "Tính lại" / "Đặt lại". Không đổi `quote_save`.
+
 ## v1.13 · Nhóm kinh doanh, phân quyền khách theo người phụ trách, đại lý / CTV riêng, hoa hồng các cấp
 - Cấp: **Quản lý → Trưởng nhóm → Nhân viên Bán hàng**. Trưởng nhóm KHÔNG phải vai trò mới: là nhân viên `sales` đứng ở `teams.leader_id`.
 - Bảng `teams(id, name, branch_id, leader_id, manager_id, active)` (mỗi người trưởng tối đa 1 nhóm đang chạy); `profiles.team_id`.
