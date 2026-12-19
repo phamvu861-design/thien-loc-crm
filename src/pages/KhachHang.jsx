@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useMe, go } from '../App'
 import { rpc, select } from '../lib/api'
-import { STAGE_LABEL, dateTime } from '../lib/format'
+import { STAGE_LABEL, dateTime, date } from '../lib/format'
+import { xuatExcel } from '../lib/excel'
+import NhapExcel from '../components/NhapExcel'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 import { SOURCE_LABEL, CHANNEL_LABEL, NguonTag, nguonText } from '../lib/nguonKhach'
 import { SuaNguonDoiTac, ChuyenPhuTrach } from '../components/NguonDoiTac'
@@ -18,6 +20,8 @@ export default function KhachHang() {
   const [edit, setEdit] = useState(null)
   const [phuTrach, setPhuTrach] = useState('')
   const [chuyen, setChuyen] = useState(false)
+  const [nhap, setNhap] = useState(false)
+  const canImport = ['admin', 'manager', 'sales'].includes(me.role)
   const canEdit = me.role !== 'installer' // Đội lắp đặt chỉ xem (quyền thật kiểm tra trong customer_save)
   const quanLy = ['admin', 'manager'].includes(me.role)
   const anSdt = me.role === 'installer' // v1.13: đội lắp đặt thuê ngoài, không hiện SĐT khách
@@ -59,6 +63,24 @@ export default function KhachHang() {
         </Field>}
         {quanLy && phuTrach && rows.length > 0 && <button onClick={() => setChuyen(true)}>Chuyển {rows.length} khách đang lọc…</button>}
         {canEdit && <button className="primary" onClick={() => setEdit({ kind: 'individual', branch_id: me.branches[0]?.id || '' })}>+ Thêm khách</button>}
+        <div className="nx-nut">
+          {canImport && <button onClick={() => setNhap(true)}>⬆ Nhập Excel</button>}
+          {rows.length > 0 && <button onClick={() => xuatExcel('khach-hang_' + new Date().toISOString().slice(0, 10), [
+            { label: 'Mã KH', get: (r) => r.code },
+            { label: 'Loại khách', get: (r) => KIND_LABEL[r.kind] || 'Cá nhân' },
+            { label: 'Họ tên / Tên công ty', get: (r) => r.name },
+            ...(anSdt ? [] : [{ label: 'Số điện thoại', get: (r) => r.phone }]),
+            { label: 'Địa chỉ', get: (r) => r.address },
+            { label: 'Nguồn khách', get: (r) => SOURCE_LABEL[r.source] || '' },
+            { label: 'Đại lý / CTV giới thiệu', get: (r) => r.source_partner_name },
+            { label: 'Kênh marketing', get: (r) => CHANNEL_LABEL[r.source_channel] || '' },
+            { label: 'Giai đoạn', get: (r) => STAGE_LABEL[r.stage] || r.stage },
+            { label: 'Người phụ trách', get: (r) => r.owner_name },
+            { label: 'Chi nhánh', get: (r) => r.branch_name },
+            { label: 'Ngày tạo', get: (r) => date(r.created_at) },
+            { label: 'Ghi chú mới nhất', get: (r) => r.last_note, rong: 50 },
+          ], rows)}>⬇ Xuất Excel ({rows.length})</button>}
+        </div>
       </div>
       <Status loading={list.loading} error={list.error} />
       {list.data && (
@@ -74,6 +96,7 @@ export default function KhachHang() {
           ...(me.branches.length > 1 || me.role === 'admin' ? [{ key: 'branch', label: 'Chi nhánh', render: (r) => r.branch_name }] : []),
         ]} />
       )}
+      {nhap && <NhapExcel loai="khach" onClose={() => setNhap(false)} onDone={list.reload} />}
       {chuyen && <ChuyenPhuTrach title={'Chuyển ' + rows.length + ' khách cho nhân viên khác'} note onClose={() => setChuyen(false)}
         onSubmit={async (owner, ghi) => {
           const n = await rpc('customer_transfer', { p_ids: rows.map((r) => r.id), p_owner: owner, p_note: ghi || null })

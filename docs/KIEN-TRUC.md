@@ -335,6 +335,126 @@ in bản cũ `#/bao-gia/<id>~<n>` (`BaoGiaIn.jsx`).
 Kiểm tra quyền: **62** hàm. Giao diện: `src/lib/nguonKhach.jsx` (`SOURCE_LABEL`, `CHANNEL_LABEL`, `NguonTag`), `src/components/GhiChuKhach.jsx`,
 `src/pages/DaiLyCtv.jsx` (`#/dai-ly-ctv`), khối `KhachCapNhat` trong `TongQuan.jsx`, cột mới ở `KhachHang.jsx` (đọc `customer_overview`).
 
+## v1.22 · Báo giá online + khách ký điện tử
+- `quote_shares` (link gửi khách): `token` 64 ký tự hex (2 × `gen_random_uuid`), `fingerprint` (= `quote_fingerprint(quote)`, md5 các số liệu in:
+  tổng, VAT, chiết khấu, hiệu lực, ghi chú, energy, khảo sát, từng dòng hàng), `revoked_at`, `view_count`, `first/last_viewed_at`,
+  `result` signed | rejected, `result_at`, `signer_name`, `signature` (PNG data URL ≤ 300 KB), `reject_reason`, `client_ip`, `client_ua`.
+  `quote_share_events`: `comment` / `signed` / `rejected` của khách. RLS: ai xem được báo giá (chi nhánh + `can_see_customer`) thì đọc được.
+- Tình trạng (`quote_share_state`, nội bộ): signed / rejected → revoked → changed (báo giá bị sửa, mất duyệt) → closed (đã chốt / có HĐ)
+  → expired (quá `valid_until`, chỉ xem + góp ý) → open.
+- RPC (admin / manager / sales, phạm vi khách): `quote_share_create(quote)` (BG đã duyệt, nháp / đã gửi, còn hiệu lực; cùng nội dung → trả link cũ,
+  nội dung mới → thu hồi link cũ; nháp → "Đã gửi khách"), `quote_share_revoke(id)` (không thu hồi link khách đã ký / từ chối). Danh sách RPC: 94.
+- Chỉ service_role: `quote_share_view(token)` (dữ liệu in: báo giá, khách, dòng hàng + sản phẩm, khảo sát, solar_settings, chữ ký, góp ý; lần mở đầu
+  báo NV phụ trách + người lập), `quote_share_act(token, p)` (comment ≤ 1.000 ký tự, tối đa 30 / link; sign: họ tên + chữ ký PNG → báo giá
+  "Khách chọn", báo giá khác của khách → "Không chọn" + thu hồi link của chúng, báo NV + quản lý chi nhánh; reject: lý do → "Không chọn").
+  Ghi `audit_log` `share`, `share_revoke`, `sign_online`, `reject_online`.
+- Máy chủ: `POST /api/bg {token, action}` (không cần đăng nhập; kiểm dạng token, ≤ 400 KB; ảnh bản vẽ 3D ký URL tạm 1 giờ; IP = `CF-Connecting-IP`).
+- Giao diện: `#/bg/<token>` → `src/pages/BaoGiaKhach.jsx` (dựng trong `main.jsx`, không qua đăng nhập / không đăng ký service worker),
+  dùng chung `BaoGiaTrang` + `ketQuaHieuQua` với trang in `BaoGiaIn.jsx`; ô ký vẽ bằng pointer events. Nhân viên: nút "🔗 Link cho khách ký"
+  (`src/components/LinkBaoGia.jsx`) trên trang in báo giá; chữ ký điện tử in ở ô "Xác nhận của khách hàng".
+
+## v1.21 · Nhập / xuất Excel
+- RPC `customer_import(p_rows jsonb, p_branch uuid, p_dry bool, p_tao_viec bool)` (admin / manager / sales) và `product_import(p_rows jsonb, p_dry bool)`
+  (admin / manager). Mỗi dòng chạy trong savepoint riêng, gọi lại `customer_save` / `product_save` (giữ nguyên mọi quy tắc + quyền chi nhánh).
+  `p_dry = true`: chạy rồi huỷ toàn bộ (raise `nhap_thu` bắt lại) → trả kết quả từng dòng để xem trước. Trả `{created, skipped|updated|unchanged, errors, rows[]}`.
+  Giới hạn 1.000 dòng khách / 2.000 dòng sản phẩm mỗi lần (đo: ~1,1 s / 1.000 khách, ~2 s / 2.000 sản phẩm trên máy thử).
+- Khách: trùng SĐT (`phone_key`, kể cả dòng trên trong cùng file) hoặc trùng mã → `skipped`; đại lý / CTV theo SĐT hoặc tên (trùng tên → báo ghi SĐT),
+  chi nhánh theo mã / tên, người phụ trách theo email / họ tên (chỉ admin / manager; phải thuộc chi nhánh; sales nhập thì khách là của mình);
+  SĐT 9 số mất số 0 đầu (Excel) tự thêm 0. Cờ phiên `app.nhap_excel` = `khong_tao_viec` (mặc định) → `task_auto_customer` không tạo việc "Gọi lần đầu".
+- Sản phẩm: SKU đã có → chỉ cập nhật ô có dữ liệu, báo `updated` kèm mô tả thay đổi (`import_hien`, nội bộ) hoặc `unchanged`; SKU mới cần tên.
+  Ghi `audit_log` action `import`. Danh sách RPC: 92.
+- Giao diện: `src/lib/excel.js` (đọc .xlsx bằng `DecompressionStream`, đọc .csv, ghi .xlsx không nén; không thư viện ngoài),
+  `src/components/NhapExcel.jsx` (nhận cột theo tiêu đề không dấu + tên khác, file mẫu 2 trang Dữ liệu / Hướng dẫn, tải "các dòng cần sửa").
+  Nút Nhập Excel ở Khách hàng, Sản phẩm; Xuất Excel (.xlsx, theo bộ lọc đang xem) ở Khách hàng, Sản phẩm (cùng cột với file mẫu → sửa giá rồi nhập lại), Đơn hàng, Công nợ.
+
+## v1.20 · Trả góp + vay ngân hàng
+- `installment_plans` (mỗi HĐ đã ký tối đa 1 phương án chưa huỷ): `kind` company | bank, `status` active | done | cancelled, `principal`, `down_payment` (chỉ ghi nhớ),
+  `rate_year` (%/năm), `months` (1–120), `start_date` (hạn kỳ 1, loại company); loại bank: `bank_name`, `loan_status`
+  (preparing → submitted → approved | rejected → disbursed), `submitted_on`, `approved_on`, `disbursed_on`, `disbursed_amount`, `payment_id`.
+- `installment_terms`: `seq`, `due_date`, `principal`, `interest`, `paid_on`, `payment_id`, `reminded_at`. Lịch (`installment_build_terms`, nội bộ):
+  gốc chia đều (kỳ cuối nhận phần lẻ), lãi = dư nợ đầu kỳ × lãi năm / 12, làm tròn đồng. Giao diện xem trước bằng cùng công thức (`lapLich`).
+- `interest_receipts` (mã `TL-`): phiếu thu lãi, 1 / kỳ; **cộng vào quỹ** (`fund_balances.total_in`, `fund_balance()`) và `finance_report`
+  (`months[].interest`, cộng vào `profit` và `cash_in`). Lãi KHÔNG trừ công nợ HĐ.
+- `can_see_installment(contract)` (mở cho authenticated vì policy dùng): admin / manager / accountant theo chi nhánh; sales theo `can_see_customer`.
+  `interest_receipts` chỉ admin / manager / accountant.
+- RPC (admin / manager / accountant + `require_branch`): `installment_save(p)` (lập / sửa khi chưa thu kỳ nào / `cancel`; số tiền ≤ công nợ còn lại),
+  `installment_pay(p)` (thu đúng thứ tự kỳ; gốc → `add_payment` vào đơn hàng của HĐ, lãi → `interest_receipts`; báo rõ khi gốc vượt công nợ do khách trả ngoài lịch;
+  đủ kỳ → done), `installment_bank_update(p)` (đổi trạng thái hồ sơ; giải ngân phải sau duyệt → `add_payment` chuyển khoản, phương án done). Danh sách RPC: 90.
+- `notify_due()` thêm: kỳ chưa thu đến hạn trong 3 ngày → thông báo 1 lần cho Quản trị, Kế toán, Quản lý chi nhánh (`notify_finance_ids`, nội bộ).
+- Giao diện: `src/components/TraGop.jsx` (`TraGopCuaKhach` trong hồ sơ khách, `TraGopHopDong`, `TraGopTaiChinh` = tab "Trả góp" ở Thu – chi);
+  Việc cần làm hiện kỳ cần thu (quá hạn + 3 ngày); Báo cáo tài chính thêm dòng "Thu lãi trả góp".
+
+## v1.19 · Cài app (PWA) + thông báo đẩy (Web Push)
+- App: `public/manifest.webmanifest`, biểu tượng `icon-192/512`, `icon-maskable-512`, `apple-touch-icon`, `badge-96`; `public/sw.js` chỉ nhận đẩy
+  (`push` → `showNotification`, số trên biểu tượng app; `notificationclick` → mở / chuyển đúng trang), KHÔNG lưu tạm dữ liệu.
+- Bảng `notifications` (hộp thư + hàng đợi gửi: `user_id`, `kind`, `title`, `body`, `url`, `ref_id`, `read_at`, `sent_at`) và
+  `push_subscriptions` (`endpoint` duy nhất, `p256dh`, `auth`). RLS: mỗi người chỉ đọc của mình; ghi chỉ qua hàm.
+- Trigger tạo thông báo (không báo người đang thao tác; `notify()` + `notify_manager_ids(branch)` nội bộ):
+  `tasks_notify` (giao việc), `installations_notify` (đội / kỹ thuật), `tickets_notify` (giao người; phiếu GẤP → Quản trị + Quản lý chi nhánh),
+  `quotes_notify` / `contracts_notify` (`approval` → pending báo Quản lý; approved / returned báo người gửi), `fb_leads_notify` (có SĐT → Quản lý; giao → nhân viên).
+- `tasks.remind_sent_at`, `overdue_sent_at` (đổi hạn thì xoá). Chỉ `service_role`: `notify_due()` (sắp hạn ≤ 30 phút, quá hạn trong 24 giờ, dọn > 90 ngày),
+  `push_outbox(limit)` (lấy + đánh dấu `sent_at`, kèm máy nhận; quá 1 ngày thì bỏ), `push_gone(endpoints)`.
+- RPC: `push_subscribe(p)` (chỉ nhận địa chỉ của FCM / Mozilla / Apple / Microsoft), `push_unsubscribe(endpoint)`, `notification_read(id | null)`. Danh sách RPC: 86.
+- Worker: `scheduled` (Cron `* * * * *`, cả bản thử) → `notify_due` + `push_outbox(15)`, tối đa 40 lần gửi / phút; `GET /api/push/key` (khoá công khai);
+  `POST /api/push/test` (gửi thử tới máy của chính mình). `worker/webpush.js`: RFC 8291 (aes128gcm) + RFC 8292 (VAPID ES256), chỉ WebCrypto.
+  Khoá: secret `VAPID_JWK` (tạo bằng `node scripts/tao-khoa-vapid.mjs | npx wrangler secret put VAPID_JWK [--env thu]`), biến `VAPID_SUBJECT`.
+- Giao diện: `src/lib/thongBao.js` (đăng ký SW, cài app, bật / tắt), `src/components/ThongBao.jsx` (`ChuongThongBao` góc phải, `CaiAppThongBao`);
+  menu tài khoản thêm "📲 Cài app & thông báo". iPhone / iPad: iOS 16.4+ và phải mở từ biểu tượng "Thêm vào MH chính".
+
+## v1.18 · Lịch thi công + phiếu sự cố / bảo hành
+- Bảng `installations` (1 hợp đồng đã ký ↔ tối đa 1 lịch, `contract_id` unique): `start_date`, `end_date`, `team_user_id` (tài khoản Đội lắp đặt),
+  `contractor_id` (Đối tác loại `contractor` = đội thuê ngoài), `tech_id` (kỹ thuật phụ trách), `status` (scheduled / in_progress / done / cancelled), `note`, `done_at`.
+- Bảng `installation_steps`: 5 bước cố định (Chuẩn bị vật tư · Lắp khung + tấm pin · Đấu nối biến tần / pin · Chạy thử · Bàn giao), `done_at`, `done_by`, `note`, `photos text[]`.
+- Bucket riêng tư `thi-cong`, đường dẫn `<installation_id>/<bước>/<thời điểm>.jpg`; xem bằng link ký 1 giờ. Đọc: `can_see_install`; tải lên: `can_work_install`.
+- `can_work_install(id)`: đội / kỹ thuật được giao, Quản lý / Quản trị theo chi nhánh. `can_see_install(id)`: thêm Kế toán theo chi nhánh, Bán hàng thấy khách mình.
+  Cả hai mở cho authenticated vì policy dùng.
+- `install_schedule(p)` (admin / manager + `require_branch`): HĐ phải đã ký; cần ít nhất 1 đội; kiểm đội / đối tác / kỹ thuật đang hoạt động đúng loại;
+  lần đầu tạo 5 bước, gán `contracts.assignee_id` = đội, khách → "Đang lắp đặt"; `cancel: true` để huỷ.
+- `install_step_done(p_step, p_note, p_photos, p_undo)`: bắt buộc ≥ 1 ảnh trong thư mục của lịch; bỏ xong chỉ Quản lý / Quản trị; tự đổi trạng thái lịch.
+- Bảng `tickets` (mã `SC-YYYYMMDD-0001`): khách, hợp đồng (mặc định HĐ đã ký mới nhất), `priority` urgent (hạn 24 giờ) / normal (3 ngày), `status`
+  new / in_progress / done / cancelled, `assignee_id`, `warranty_until` = ngày nghiệm thu + số tháng bảo hành, `in_warranty` (null = chưa nghiệm thu), `cause`, `solution`, `fee`.
+  Đọc: người xử lý, người tạo, admin / manager / accountant theo chi nhánh, Bán hàng theo khách.
+- `ticket_create(p)`: mọi vai trò thấy khách. `ticket_update(p)`: chỉ Quản lý / Quản trị giao người (giao → Đang xử lý); người xử lý / Quản lý ghi nguyên nhân,
+  cách xử lý, phí; xong cần cách xử lý; huỷ: người tạo hoặc Quản lý; phiếu đã đóng chỉ Quản lý mở lại. Danh sách RPC: 83.
+- Giao diện: `src/pages/ThiCong.jsx` (`#/thi-cong`), `src/components/ThiCong.jsx` (`LichThiCong`, `XepLich`, `BaoSuCo`, `PhieuSuCo`, `ThiCongCuaKhach`, `DongPhieu`);
+  khung "Thi công & sự cố" trong hồ sơ khách; trang Việc cần làm thêm lịch thi công + phiếu sự cố giao cho mình. Ảnh thu nhỏ còn 1600 px trước khi tải.
+
+## v1.17 · Việc cần làm + lịch hẹn
+- Bảng `tasks`: `title`, `kind` (call / meet / survey / other), `due_at`, `location`, `note`, `customer_id` (không bắt buộc), `quote_id`,
+  `branch_id` (lấy theo khách), `assignee_id`, `created_by`, `status` (open / done / cancelled), `result_note`, `done_at`, `done_by`,
+  `auto_kind` (first_call / quote_follow; mỗi khách / báo giá tối đa 1 việc tự tạo đang mở).
+- Đọc (RLS): người làm, người giao, Trưởng nhóm (`is_my_member(assignee_id)`), Quản trị / Quản lý (theo chi nhánh của khách hoặc việc không gắn khách).
+- `task_save(p)`: giao theo cấp qua `can_assign_to` (mình; Trưởng nhóm → thành viên; admin / manager → ai đang hoạt động); khách phải `can_see_customer`.
+  Sửa: người giao, người làm, Trưởng nhóm, Quản lý; việc đã xong / huỷ không sửa. `task_set_status(id, status, note)`: người làm xong / mở lại; huỷ chỉ người giao, Trưởng nhóm, Quản lý.
+- Trigger `customers_task_auto` (thêm khách / đổi `owner_id`): "Gọi lần đầu" 24 giờ; chuyển phụ trách thì việc còn mở đi theo. Trigger `quotes_task_auto`:
+  `status` → sent tạo "Theo dõi báo giá" 3 ngày cho người phụ trách khách (không có thì người lập); accepted / rejected tự đóng.
+- Hàm nội bộ mới (không mở): `can_assign_to`, `task_auto_customer`, `task_auto_quote`. `is_my_member` mở cho authenticated vì policy dùng. Danh sách RPC: 77.
+- Giao diện: `src/pages/ViecCanLam.jsx` (`#/viec`), `src/components/Viec.jsx` (`DanhSachViec`, `SuaViec`, `ViecCuaKhach`, `useNguoiGiao`), số đỏ menu trong `App.jsx`.
+
+## v1.16 · Menu tài khoản: hồ sơ, ảnh đại diện, cài đặt hiển thị, đổi mật khẩu
+- `profiles.avatar_path` (bucket công khai `anh-dai-dien`, đường dẫn `<user_id>/<thời điểm>.jpg`), `profiles.ui_settings jsonb`
+  (`theme` light|dark, `font` nho|vua|lon, `home` đường dẫn trang, `menu_gon` boolean).
+- `my_profile_save(p)`: mọi vai trò đang hoạt động, chỉ sửa **chính mình**: `phone`, `avatar_path` (phải nằm trong thư mục của mình),
+  `ui_settings` (kiểm giá trị, bỏ khoá lạ). Họ tên / vai trò / chi nhánh vẫn qua `admin_save_user` (Quản trị). Danh sách RPC: 74 hàm.
+- Storage `anh-dai-dien`: ai cũng xem được ảnh (bucket công khai, tên file khó đoán); chỉ ghi / xoá trong thư mục `<auth.uid()>/`.
+- Đổi mật khẩu: giao diện gọi `signInWithPassword` (kiểm mật khẩu cũ) rồi `auth.updateUser({ password })`, không qua Worker.
+  Nếu bật "Secure password change" trong Supabase Auth thì cần làm lại bước này (hiện để mặc định: tắt).
+- Giao diện: `src/components/TaiKhoan.jsx` (menu, 3 hộp thoại, `Avatar`), `App.jsx` (thanh trên cùng, lớp `dark` / `chu-*` / `menu-gon`
+  trên `.layout`; địa chỉ trống → trang mở đầu), `styles.css` (giao diện tối chỉ trong `.layout`, trang in vẫn trắng).
+  Cài đặt nhớ thêm ở `localStorage['tt-ui']` để mở trang không nháy. Đầu menu: `CONG_TY.logoNho` + `CONG_TY.thuongHieu` (`src/lib/congTy.js`).
+
+## v1.15.1 · Email đăng nhập ở trang Nhân sự
+- `admin_user_emails()` → `(id, email)` từ `auth.users`; `security definer`, `require_role('admin')`. Trang `NhanSu.jsx` gọi để hiện cột.
+- Danh sách RPC mở cho giao diện: 73 hàm.
+
+## v1.15 · Quản lý thao tác Thu – chi như Kế toán
+- 8 policy đọc `tài chính đọc …` (funds, partners, contract_commissions, contract_installs, purchases, purchase_items, expenses,
+  fund_transfers) đổi thành `app_role() in ('admin','manager','accountant')`; purchases / purchase_items vẫn kèm `can_see_branch`.
+- `expense_create`, `expense_void`, `fund_transfer`, `partner_save`, `purchase_create`: `require_role('admin','manager','accountant')`.
+- Giữ chỉ Quản trị: `fund_save`, `purchase_void`, `finance_settings`, `order_item_costs`, `contract_profit`, hoa hồng / nhân công
+  (`commission_save`, `commission_delete`, `install_save`), Báo cáo tài chính.
+- Giao diện: `FIN_ROLES` (`src/lib/taiChinh.js`) và quyền trang `thu-chi` (`src/App.jsx`) thêm `manager`; `DonHang` cho Quản lý chọn quỹ.
+
 ## v1.14 · Loại thiết bị + công suất sản phẩm, báo giá tự tính kWp và tiêu đề
 - `products.device_kind` (`panel` | `inverter` | `hybrid` | `battery` | null = khác) và `products.rated_power numeric(10,2) > 0`
   (đơn vị theo loại: tấm pin Wp, biến tần kW, pin lưu trữ kWh). Migration tự điền cho sản phẩm đang có (chỉ chỗ `device_kind` còn trống)

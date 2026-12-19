@@ -1,0 +1,21 @@
+{
+  "name": "Thiên Lộc CRM",
+  "short_name": "Thiên Lộc CRM",
+  "description": "Phần mềm quản lý bán hàng, thi công điện mặt trời – Thiên Lộc",
+  "lang": "vi",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d71920",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Việc cần làm", "url": "/#/viec", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Thi công & sự cố", "url": "/#/thi-cong", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

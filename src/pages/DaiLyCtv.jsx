@@ -10,7 +10,7 @@ import { SuaNguonDoiTac, ChuyenPhuTrach } from '../components/NguonDoiTac'
 
 // v1.12: Đại lý / Cộng tác viên / Marketing — số khách, hợp đồng, doanh số, hoa hồng theo nguồn khách.
 // v1.13: mọi nhân viên (trừ Lắp đặt) xem và tự thêm đại lý / CTV của mình; số liệu chỉ tính khách trong phạm vi của mình
-// (Trưởng nhóm: cả nhóm). Quản trị + Kế toán đặt % và thấy tiền hoa hồng; Quản trị + Quản lý chuyển đại lý / CTV.
+// (Trưởng nhóm: cả nhóm). Quản trị + Quản lý + Kế toán đặt % và thấy tiền hoa hồng; Quản trị + Quản lý chuyển đại lý / CTV.
 const TABS = [['agent', 'Đại lý'], ['partner', 'Cộng tác viên'], ['marketing', 'Kênh marketing']]
 
 export default function DaiLyCtv() {

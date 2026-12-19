@@ -1,5 +1,5 @@
 // Nhãn + tiện ích phần Tài chính (v1.6). Khớp check trong migration 20261222000001.
-export const FIN_ROLES = ['admin', 'accountant'] // ghi thu – chi, xem quỹ, khoản phải trả
+export const FIN_ROLES = ['admin', 'manager', 'accountant'] // ghi thu – chi, xem quỹ, khoản phải trả
 export const EXPENSE_LABEL = {
   purchase: 'Trả nhà cung cấp', install: 'Nhân công lắp đặt', commission: 'Hoa hồng', transport: 'Vận chuyển',
   salary: 'Lương', marketing: 'Marketing', office: 'Văn phòng', tax: 'Thuế, phí', other: 'Khác',

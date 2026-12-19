@@ -7,7 +7,7 @@ import { EXPENSE_LABEL, xuatCsv, pct } from '../lib/taiChinh'
 const thang = (m) => m.slice(5) + '/' + m.slice(0, 4)
 const PL = [
   ['revenue', 'Doanh thu (gồm VAT)'], ['cogs', 'Giá vốn thiết bị'], ['install', 'Nhân công lắp đặt'],
-  ['commission', 'Hoa hồng'], ['direct_other', 'Chi phí khác của công trình'], ['opex', 'Chi phí chung'], ['profit', 'Lãi'],
+  ['commission', 'Hoa hồng'], ['direct_other', 'Chi phí khác của công trình'], ['opex', 'Chi phí chung'], ['interest', 'Thu lãi trả góp'], ['profit', 'Lãi'],
 ]
 
 // Báo cáo tài chính quản trị — chỉ Quản trị (database chặn các vai trò khác).

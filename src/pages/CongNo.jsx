@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { select } from '../lib/api'
 import { money, date } from '../lib/format'
 import { useLoad, Status, Table, Field } from '../components/ui'
+import { xuatExcel } from '../lib/excel'
 import { ChiTietDon, NguonDon } from './DonHang'
 import { loadOrderLinks } from '../lib/lienKet'
 
@@ -26,6 +27,17 @@ export default function CongNo() {
       <div className="filters">
         <Field label="Tìm"><input placeholder="Mã đơn, tên, SĐT, mã BG/HĐ" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <div className="stat warn"><span>Tổng còn nợ</span><b>{money(total)}</b></div>
+        {rows.length > 0 && <button onClick={() => xuatExcel('cong-no_' + new Date().toISOString().slice(0, 10), [
+            { label: 'Mã đơn', get: (r) => r.code },
+            { label: 'Ngày', get: (r) => date(r.order_date) },
+            { label: 'Khách', get: (r) => r.customers?.name || 'Khách lẻ' },
+            { label: 'SĐT', get: (r) => r.customers?.phone },
+            { label: 'Báo giá / HĐ', get: (r) => [lk(r)?.quote_code, lk(r)?.code].filter(Boolean).join(' / ') },
+            { label: 'Chi nhánh', get: (r) => r.branches?.name },
+            { label: 'Tổng đơn', get: (r) => Number(r.total), so: true },
+            { label: 'Đã thu', get: (r) => Number(r.paid || 0), so: true },
+            { label: 'Còn nợ', get: (r) => Number(r.debt || 0), so: true },
+          ], rows)}>⬇ Xuất Excel ({rows.length})</button>}
       </div>
       <Status loading={list.loading} error={list.error} />
       {list.data && (

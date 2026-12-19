@@ -4,6 +4,7 @@ import { rpc, select } from '../lib/api'
 import { money, date, today, firstOfMonth, METHOD_LABEL } from '../lib/format'
 import { loadOrderLinks } from '../lib/lienKet'
 import { useLoad, Status, Table, Field, Modal, ActionButton } from '../components/ui'
+import { xuatExcel } from '../lib/excel'
 
 export default function DonHang() {
   const [from, setFrom] = useState(firstOfMonth())
@@ -36,6 +37,18 @@ export default function DonHang() {
             <option value="le">Đơn bán lẻ</option>
           </select>
         </Field>
+        {rows.length > 0 && <button onClick={() => xuatExcel(`don-hang_${from}_${to}`, [
+            { label: 'Mã đơn', get: (r) => r.code },
+            { label: 'Ngày', get: (r) => date(r.order_date) },
+            { label: 'Khách', get: (r) => r.customers?.name || 'Khách lẻ' },
+            { label: 'SĐT', get: (r) => r.customers?.phone },
+            { label: 'Báo giá / HĐ', get: (r) => [lk(r)?.quote_code, lk(r)?.code].filter(Boolean).join(' / ') },
+            { label: 'Chi nhánh', get: (r) => r.branches?.name },
+            { label: 'Tổng đơn', get: (r) => Number(r.total), so: true },
+            { label: 'Đã thu', get: (r) => Number(r.paid || 0), so: true },
+            { label: 'Còn nợ', get: (r) => Number(r.debt || 0), so: true },
+            { label: 'Trạng thái', get: (r) => (r.status === 'cancelled' ? 'Đã huỷ' : 'Đã xác nhận') },
+          ], rows)}>⬇ Xuất Excel ({rows.length})</button>}
       </div>
       <Status loading={list.loading} error={list.error} />
       {list.data && (
@@ -72,8 +85,8 @@ export function ChiTietDon({ order, onClose, onChanged, inCustomer }) {
   const [amount, setAmount] = useState(order.debt)
   const [method, setMethod] = useState('cash')
   const [fund, setFund] = useState('')
-  // Quỹ: chỉ Quản trị / Kế toán đọc được (RLS); vai trò khác để database tự chọn theo hình thức.
-  const funds = useLoad(() => ['admin', 'accountant'].includes(me.role) ? select('funds', 'id, name, active', (x) => x.order('sort')) : Promise.resolve([]), [me.role])
+  // Quỹ: chỉ Quản trị / Quản lý / Kế toán đọc được (RLS); vai trò khác để database tự chọn theo hình thức.
+  const funds = useLoad(() => ['admin', 'manager', 'accountant'].includes(me.role) ? select('funds', 'id, name, active', (x) => x.order('sort')) : Promise.resolve([]), [me.role])
   const items = useLoad(() => select('order_items', 'qty, price, amount, description, products(name, unit)', (x) => x.eq('order_id', order.id)), [order.id])
   const pays = useLoad(() => select('payments', '*, funds(name)', (x) => x.eq('order_id', order.id).order('created_at')), [order.id])
 

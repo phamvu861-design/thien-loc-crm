@@ -11,6 +11,7 @@
 //   * Lỗi trả { error: "thông báo tiếng Việt" } với mã HTTP khác 2xx
 // =====================================================================
 import { createClient } from '@supabase/supabase-js'
+import { docKhoa, khoaCongKhai, guiDay } from './webpush.js'
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -160,6 +161,83 @@ async function fbWebhook(request, env, url) {
   return json({ ok: true })
 }
 
+// ---------- v1.19: thông báo đẩy ----------
+const chuDe = (env) => env.VAPID_SUBJECT || 'https://thien-loc-crm.phamvu861.workers.dev'
+
+// Khoá công khai VAPID cho trình duyệt đăng ký (thông tin công khai)
+function pushKey(env) {
+  if (!env.VAPID_JWK) return fail('Máy chủ chưa cài khoá thông báo (VAPID_JWK). Báo quản trị.', 503)
+  return json({ key: khoaCongKhai(docKhoa(env.VAPID_JWK)) })
+}
+
+// Gửi thử 1 thông báo tới các máy của chính người gọi
+async function pushTest(request, env) {
+  const ctx = await requireUser(request, env)
+  if (ctx.error) return ctx.error
+  if (!env.VAPID_JWK) return fail('Máy chủ chưa cài khoá thông báo (VAPID_JWK). Báo quản trị.', 503)
+  const jwk = docKhoa(env.VAPID_JWK)
+  const { data: subs, error } = await ctx.admin.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', ctx.user.id)
+  if (error) return fail('Không đọc được danh sách máy: ' + error.message, 500)
+  if (!subs?.length) return fail('Máy này chưa bật thông báo.')
+  const kq = await Promise.all(subs.map((s) => guiDay(s, { title: '🔔 Thông báo thử', body: 'Máy này đã nhận được thông báo của CRM.', url: '/#/viec' },
+    { jwk, subject: chuDe(env), ttl: 300 }).catch((e) => ({ ok: false, status: 0, loi: e.message }))))
+  const gone = subs.filter((s, i) => kq[i].gone).map((s) => s.endpoint)
+  if (gone.length) await ctx.admin.rpc('push_gone', { p_endpoints: gone })
+  return json({ gui: subs.length, thanhCong: kq.filter((x) => x.ok).length, loi: kq.filter((x) => !x.ok).map((x) => x.status) })
+}
+
+// Chạy mỗi phút (Cron Trigger): tạo nhắc việc đến hạn rồi gửi các thông báo đang chờ
+async function guiThongBao(env) {
+  if (!env.VAPID_JWK || !env.SUPABASE_SECRET_KEY) return
+  const jwk = docKhoa(env.VAPID_JWK)
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  const due = await admin.rpc('notify_due')
+  if (due.error) console.error('notify_due lỗi:', due.error.message)
+  // Gói miễn phí của Cloudflare giới hạn 50 lần gọi ra ngoài / lần chạy: lấy 15 thông báo, mỗi lần chạy tối đa 40 lần gửi
+  const { data, error } = await admin.rpc('push_outbox', { p_limit: 15 })
+  if (error) return console.error('push_outbox lỗi:', error.message)
+  const viec = []
+  for (const n of data || []) for (const s of n.subs || []) if (viec.length < 40) viec.push([n, s])
+  const kq = await Promise.all(viec.map(([n, s]) => guiDay(s,
+    { title: n.title, body: n.body || '', url: n.url || '/', tag: n.id, unread: n.unread },
+    { jwk, subject: chuDe(env), urgency: /urgent|overdue|due/.test(n.kind) ? 'high' : 'normal' })
+    .catch((e) => ({ ok: false, status: 0, loi: e.message }))))
+  const gone = [...new Set(viec.filter((v, i) => kq[i].gone).map(([, s]) => s.endpoint))]
+  if (gone.length) await admin.rpc('push_gone', { p_endpoints: gone })
+  const loi = kq.filter((x) => !x.ok && !x.gone)
+  if (loi.length) console.error('Gửi đẩy lỗi:', loi.map((x) => x.status + ' ' + (x.loi || '')).join('; '))
+}
+
+// ---------- v1.22: báo giá online (khách KHÔNG đăng nhập, xác định bằng mã link bí mật 64 ký tự) ----------
+// POST /api/bg { token, action: view | sign | reject | comment, name?, signature?, message? }
+// Quy tắc (hết hạn, đã sửa, thu hồi, chỉ ký 1 lần…) nằm trong hàm SQL quote_share_view / quote_share_act (chỉ service_role gọi được).
+async function baoGiaKhach(request, env) {
+  if (Number(request.headers.get('Content-Length') || 0) > 400000) return fail('Dữ liệu gửi lên quá lớn.', 413)
+  const body = await request.json().catch(() => null)
+  const token = String(body?.token || '')
+  if (!/^[0-9a-f]{64}$/.test(token)) return json({ state: 'not_found' })
+  const { admin } = clients(env, '')
+  if (body.action === 'view') {
+    const { data, error } = await admin.rpc('quote_share_view', { p_token: token })
+    if (error) throw new Error('Đọc báo giá lỗi: ' + error.message)
+    // Ảnh bản vẽ 3D của phiếu khảo sát (kho riêng tư) → link xem tạm 1 giờ
+    if (data?.survey?.image_path) {
+      const { data: u } = await admin.storage.from('khao-sat').createSignedUrl(data.survey.image_path, 3600)
+      data.anh = u?.signedUrl || null
+    }
+    return json(data)
+  }
+  if (!['sign', 'reject', 'comment'].includes(body.action)) return fail('Thao tác không hợp lệ.')
+  const p = {
+    action: body.action, name: String(body.name || '').slice(0, 120), message: String(body.message || '').slice(0, 1200),
+    signature: body.action === 'sign' ? String(body.signature || '') : null,
+    ip: request.headers.get('CF-Connecting-IP') || '', ua: (request.headers.get('User-Agent') || '').slice(0, 300),
+  }
+  const { data, error } = await admin.rpc('quote_share_act', { p_token: token, p })
+  if (error) return fail(error.message)
+  return json(data)
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -167,11 +245,17 @@ export default {
       if (url.pathname === '/api/health') return json({ ok: true, time: new Date().toISOString() })
       if (url.pathname === '/api/users' && request.method === 'POST') return await users(request, env)
       if (url.pathname === '/api/fb/webhook') return await fbWebhook(request, env, url)
+      if (url.pathname === '/api/push/key' && request.method === 'GET') return pushKey(env)
+      if (url.pathname === '/api/push/test' && request.method === 'POST') return await pushTest(request, env)
+      if (url.pathname === '/api/bg' && request.method === 'POST') return await baoGiaKhach(request, env)
       if (url.pathname.startsWith('/api/')) return fail('Không có API này.', 404)
       return env.ASSETS.fetch(request)
     } catch (e) {
       console.error(e)
       return fail(e.message || 'Lỗi máy chủ.', 500)
     }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(guiThongBao(env).catch((e) => console.error('Gửi thông báo lỗi:', e)))
   },
 }

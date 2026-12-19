@@ -13,6 +13,9 @@ import { ChiTietDon } from './DonHang'
 import { MONEY_ROLES } from '../lib/lienKet'
 import { DuyetTag, TrangThaiBaoGia } from '../components/DuyetBaoGia'
 import GhiChuKhach from '../components/GhiChuKhach'
+import { ViecCuaKhach } from '../components/Viec'
+import { ThiCongCuaKhach } from '../components/ThiCong'
+import { TraGopCuaKhach } from '../components/TraGop'
 import { NguonTag } from '../lib/nguonKhach'
 import { ChuyenPhuTrach } from '../components/NguonDoiTac'
 
@@ -63,6 +66,9 @@ export default function KhachHangChiTiet({ param: id }) {
         }} />}
       {edit && <SuaKhach value={c} branches={me.branches} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); cust.reload() }} />}
       <GhiChuKhach customerId={c.id} />
+      <ViecCuaKhach customer={c} />
+      <ThiCongCuaKhach customer={c} />
+      <TraGopCuaKhach customer={c} />
 
       <TienDo customer={c} onChanged={reloadAll} />
       <KhaoSat customer={c} ver={ver} onChanged={reloadAll}

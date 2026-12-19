@@ -2,11 +2,15 @@ import { useState } from 'react'
 import { rpc, select, callApi } from '../lib/api'
 import { ROLE_LABEL } from '../lib/format'
 import { useLoad, Status, Table, Modal, Field, ActionButton } from '../components/ui'
+import { Avatar } from '../components/TaiKhoan'
 
 export default function NhanSu() {
   const [edit, setEdit] = useState(null)
   const users = useLoad(() => select('profiles', '*', (x) => x.order('created_at')), [])
   const links = useLoad(() => select('user_branches', '*'), [])
+  // Email đăng nhập: hàm chỉ Quản trị gọi được (database kiểm quyền)
+  const emails = useLoad(() => rpc('admin_user_emails'), [])
+  const emailOf = (uid) => emails.data?.find((e) => e.id === uid)?.email || '—'
   const branches = useLoad(() => select('branches', 'id, name', (x) => x.eq('active', true).order('code')), [])
   const branchNames = (uid) => (links.data || []).filter((l) => l.user_id === uid)
     .map((l) => branches.data?.find((b) => b.id === l.branch_id)?.name).filter(Boolean).join(', ')
@@ -20,7 +24,8 @@ export default function NhanSu() {
         <Table rows={users.data}
           onRowClick={(u) => setEdit({ ...u, branch_ids: (links.data || []).filter((l) => l.user_id === u.id).map((l) => l.branch_id) })}
           columns={[
-            { key: 'full_name', label: 'Họ tên' },
+            { key: 'full_name', label: 'Họ tên', render: (r) => <span className="ns-ten"><Avatar path={r.avatar_path} name={r.full_name} size={30} />{r.full_name}</span> },
+            { key: 'email', label: 'Email đăng nhập', render: (r) => emailOf(r.id) },
             { key: 'phone', label: 'SĐT' },
             { key: 'role', label: 'Vai trò', render: (r) => ROLE_LABEL[r.role] },
             { key: 'branches', label: 'Chi nhánh', render: (r) => (['admin', 'accountant'].includes(r.role) ? 'Tất cả' : branchNames(r.id) || '—') },
@@ -29,7 +34,7 @@ export default function NhanSu() {
       )}
       {edit && (
         <SuaNhanSu value={edit} branches={branches.data || []} onClose={() => setEdit(null)}
-          onSaved={() => { setEdit(null); users.reload(); links.reload() }} />
+          onSaved={() => { setEdit(null); users.reload(); links.reload(); emails.reload() }} />
       )}
     </section>
   )

@@ -4,13 +4,14 @@ import { rpc, select } from '../lib/api'
 import { money, date, today, firstOfMonth, METHOD_LABEL } from '../lib/format'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
 import ChonSanPham from '../components/ChonSanPham'
+import { TraGopTaiChinh } from '../components/TraGop'
 import { EXPENSE_LABEL, EXPENSE_FREE, PARTNER_LABEL, COMMISSION_LABEL, FUND_LABEL, xuatCsv } from '../lib/taiChinh'
 
 const TABS = [
-  ['quy', 'Quỹ'], ['chi', 'Phiếu chi'], ['thu', 'Phiếu thu'], ['phai-tra', 'Phải trả'], ['nhap', 'Nhập hàng NCC'], ['doi-tac', 'Đối tác'],
+  ['quy', 'Quỹ'], ['chi', 'Phiếu chi'], ['thu', 'Phiếu thu'], ['tra-gop', 'Trả góp'], ['phai-tra', 'Phải trả'], ['nhap', 'Nhập hàng NCC'], ['doi-tac', 'Đối tác'],
 ]
 
-// Trang "Thu – chi" (Quản trị + Kế toán): quỹ, phiếu chi, phiếu thu, khoản phải trả, nhập hàng nhà cung cấp, đối tác.
+// Trang "Thu – chi" (Quản trị + Quản lý + Kế toán): quỹ, phiếu chi, phiếu thu, khoản phải trả, nhập hàng nhà cung cấp, đối tác.
 export default function TaiChinh() {
   const [tab, setTab] = useState('quy')
   const [ver, setVer] = useState(0)
@@ -25,6 +26,7 @@ export default function TaiChinh() {
       {tab === 'quy' && <Quy funds={funds} reload={reload} />}
       {tab === 'chi' && <PhieuChi funds={funds.data} ver={ver} reload={reload} />}
       {tab === 'thu' && <PhieuThu />}
+      {tab === 'tra-gop' && <TraGopTaiChinh />}
       {tab === 'phai-tra' && <PhaiTra funds={funds.data} ver={ver} reload={reload} />}
       {tab === 'nhap' && <NhapHang ver={ver} reload={reload} />}
       {tab === 'doi-tac' && <DoiTac />}

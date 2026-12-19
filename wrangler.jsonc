@@ -17,7 +17,10 @@
   // ===== BẢN THẬT (production) — trỏ vào project Supabase THẬT =====
   // URL và khoá publishable là thông tin công khai.
   // KHOÁ BÍ MẬT đặt riêng bằng lệnh: npx wrangler secret put SUPABASE_SECRET_KEY
+  // v1.19: mỗi phút gửi thông báo đẩy + nhắc việc đến hạn. Khoá: npx wrangler secret put VAPID_JWK
+  "triggers": { "crons": ["* * * * *"] },
   "vars": {
+    "VAPID_SUBJECT": "https://thien-loc-crm.phamvu861.workers.dev",
     "SUPABASE_URL": "https://MA-PROJECT-THAT.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_KHOA-CUA-PROJECT-THAT"
   },
@@ -26,7 +29,9 @@
     // Deploy: npm run deploy:thu   ·   Khoá bí mật: npx wrangler secret put SUPABASE_SECRET_KEY --env thu
     "thu": {
       "name": "thien-loc-crm-thu",
+      "triggers": { "crons": ["* * * * *"] },
       "vars": {
+        "VAPID_SUBJECT": "https://thien-loc-crm-thu.phamvu861.workers.dev",
         "SUPABASE_URL": "https://pirdmoqptphvfdfkaupt.supabase.co",
         "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_abFhUauR9Jkg3dJDSzVaSw_MyLrPD_N"
       }

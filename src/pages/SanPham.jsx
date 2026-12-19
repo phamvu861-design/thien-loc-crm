@@ -8,6 +8,8 @@ import { productImageUrl } from '../lib/sanPham'
 import ChonSanPham from '../components/ChonSanPham'
 import { DEVICE_LABEL, DEVICE_UNIT, soVN } from '../lib/thietBi'
 import { useLoad, Status, Table, Field, Modal, ActionButton, BranchSelect } from '../components/ui'
+import { xuatExcel } from '../lib/excel'
+import NhapExcel from '../components/NhapExcel'
 
 export default function SanPham() {
   const me = useMe()
@@ -17,6 +19,8 @@ export default function SanPham() {
   const [edit, setEdit] = useState(null)
   const [info, setInfo] = useState(null)
   const [stockForm, setStockForm] = useState(false)
+  const [nhap, setNhap] = useState(false)
+  const xemGiaVon = ['admin', 'manager', 'accountant'].includes(me.role)
   const products = useLoad(() => select('products', '*', (x) => x.order('sku')), [])
   const stock = useLoad(
     () => (branch ? select('stock_levels', 'product_id, qty', (x) => x.eq('branch_id', branch)) : Promise.resolve([])),
@@ -41,6 +45,25 @@ export default function SanPham() {
         <BranchSelect label="Xem tồn kho tại" branches={me.branches} value={branch} onChange={setBranch} />
         {canEdit && <button className="primary" onClick={() => setEdit({ unit: 'cái', price: 0, cost: 0, warranty_months: 0 })}>+ Thêm sản phẩm</button>}
         {canStock && <button onClick={() => setStockForm(true)}>Nhập / xuất kho</button>}
+        {canEdit && <button onClick={() => setNhap(true)}>⬆ Nhập Excel</button>}
+        {rows.length > 0 && <button onClick={() => xuatExcel('san-pham_' + new Date().toISOString().slice(0, 10), [
+          { label: 'Mã hàng (SKU)', get: (r) => r.sku },
+          { label: 'Tên hàng', get: (r) => r.name },
+          { label: 'Đơn vị tính', get: (r) => r.unit },
+          { label: 'Giá bán', get: (r) => Number(r.price), so: true },
+          ...(xemGiaVon ? [{ label: 'Giá vốn', get: (r) => Number(r.cost), so: true }] : []),
+          { label: 'Bảo hành (tháng)', get: (r) => r.warranty_months || '', so: true },
+          { label: 'Hãng', get: (r) => r.brand },
+          { label: 'Model', get: (r) => r.model },
+          { label: 'Xuất xứ', get: (r) => r.origin },
+          { label: 'Loại thiết bị', get: (r) => DEVICE_LABEL[r.device_kind] || '' },
+          { label: 'Công suất', get: (r) => r.rated_power ?? '', so: true },
+          { label: 'Thông số', get: (r) => r.specs, rong: 40 },
+          { label: 'Mô tả', get: (r) => r.description, rong: 40 },
+          { label: 'Link datasheet', get: (r) => r.datasheet_url },
+          ...(branch ? [{ label: 'Tồn kho', get: (r) => qty(r.id), so: true }] : []),
+          { label: 'Tình trạng', get: (r) => (r.active ? 'Đang bán' : 'Ngừng bán') },
+        ], rows)}>⬇ Xuất Excel ({rows.length})</button>}
       </div>
       <div className="filters">
         <Field label="Tìm sản phẩm">
@@ -90,6 +113,7 @@ export default function SanPham() {
       {info && <ThongTinSanPham p={info} stock={qty(info.id)} canEdit={canEdit} onClose={() => setInfo(null)}
         onEdit={() => { setEdit(info); setInfo(null) }} />}
       {edit && <SuaSanPham value={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); products.reload() }} />}
+      {nhap && <NhapExcel loai="sanpham" onClose={() => setNhap(false)} onDone={products.reload} />}
       {stockForm && <PhieuKho branches={me.branches} products={products.data || []} onClose={() => setStockForm(false)} onSaved={() => { setStockForm(false); stock.reload() }} />}
     </section>
   )
